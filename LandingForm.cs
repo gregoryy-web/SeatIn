@@ -7,7 +7,6 @@ namespace SeatIn;
 public class LandingForm : Form
 {
     private const int ContentW = 1000;
-    private static readonly Color LightGray = Color.FromArgb(245, 245, 245);
 
     private readonly ComboBox cboOrigin = new();
     private readonly ComboBox cboDestination = new();
@@ -15,6 +14,8 @@ public class LandingForm : Form
     private readonly CheckBox chkAnyDate = new();
     private readonly Button btnSearch = new();
     private readonly Button btnLogin = new();
+    private readonly Button btnSignUp = new();
+    private readonly Button btnPortal = new();
     private readonly Button btnReserve = new();
     private readonly DataGridView grid = new();
     private readonly Label lblUser = new();
@@ -22,9 +23,7 @@ public class LandingForm : Form
     private readonly FlowLayoutPanel routeCards = new();
     private readonly Panel pnlScroll = new();
     private readonly Dictionary<string, int> sectionTops = new();
-
-    private string? currentUser;
-    private string? currentRole;
+    private readonly System.Windows.Forms.Timer releaseTimer = new() { Interval = 60000 };
 
     public LandingForm()
     {
@@ -33,15 +32,25 @@ public class LandingForm : Form
         MinimumSize = new Size(1060, 600);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.White;
-        Font = new Font("Segoe UI", 10);
+        Font = Theme.Ui();
 
         BuildLayout();
+
         Load += (_, _) =>
         {
+            Data.ReleaseExpiredQuiet();
             LoadRoutes();
             LoadRouteCards();
             SearchTrips();
+            releaseTimer.Start();
         };
+
+        // Scheduled job: free seats whose payment window has run out.
+        releaseTimer.Tick += (_, _) =>
+        {
+            if (Data.ReleaseExpiredQuiet() > 0) SearchTrips();
+        };
+        FormClosed += (_, _) => releaseTimer.Stop();
     }
 
     // =================================================================
@@ -107,21 +116,11 @@ public class LandingForm : Form
             AutoSize = true,
             ForeColor = color,
             BackColor = Color.Transparent,
-            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
+            Font = Theme.Ui(size, bold),
             Location = new Point(x, y)
         };
         if (maxWidth > 0) lb.MaximumSize = new Size(maxWidth, 0);
         return lb;
-    }
-
-    private static void StyleButton(Button b, bool dark)
-    {
-        b.FlatStyle = FlatStyle.Flat;
-        b.Cursor = Cursors.Hand;
-        b.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        b.BackColor = dark ? Color.Black : Color.White;
-        b.ForeColor = dark ? Color.White : Color.Black;
-        b.FlatAppearance.BorderColor = dark ? Color.Black : Color.White;
     }
 
     private static Image? LoadImage(string fileName)
@@ -144,12 +143,12 @@ public class LandingForm : Form
     // =================================================================
     private Panel BuildTopBar()
     {
-        var bar = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Color.Black };
+        var bar = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Theme.PrimaryDark };
         var left = new Label
         {
             Text = "SeatIn Central Terminal  |  Inter-City Bus and Van Terminal",
             ForeColor = Color.White,
-            Font = new Font("Segoe UI", 9),
+            Font = Theme.Ui(9),
             Dock = DockStyle.Left,
             AutoSize = true,
             Padding = new Padding(24, 8, 0, 0)
@@ -158,7 +157,7 @@ public class LandingForm : Form
         {
             Text = "info@seatin.com   |   24/7 Hotline: +63 900 000 0000",
             ForeColor = Color.White,
-            Font = new Font("Segoe UI", 9),
+            Font = Theme.Ui(9),
             Dock = DockStyle.Right,
             AutoSize = true,
             Padding = new Padding(0, 8, 24, 0)
@@ -171,25 +170,24 @@ public class LandingForm : Form
     private Panel BuildNav()
     {
         var nav = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
-        var logo = MakeLabel("SeatIn", 20, true, Color.Black, 24, 14);
-        nav.Controls.Add(logo);
+        nav.Controls.Add(MakeLabel("SeatIn", 20, true, Theme.Primary, 24, 14));
 
         var items = new (string Text, string Key)[]
         {
             ("Home", "home"), ("Book a Trip", "book"), ("About", "about"),
             ("Why SeatIn", "why"), ("Routes", "routes"), ("Contact", "contact")
         };
-        int x = 200;
+        int x = 190;
         foreach (var it in items)
         {
-            var lb = MakeLabel(it.Text, 10, true, Color.Black, x, 22);
+            var lb = MakeLabel(it.Text, 10, true, Theme.Text, x, 22);
             lb.Cursor = Cursors.Hand;
             string key = it.Key;
             lb.Click += (_, _) => ScrollTo(key);
-            lb.MouseEnter += (_, _) => lb.ForeColor = Color.DimGray;
-            lb.MouseLeave += (_, _) => lb.ForeColor = Color.Black;
+            lb.MouseEnter += (_, _) => lb.ForeColor = Theme.Primary;
+            lb.MouseLeave += (_, _) => lb.ForeColor = Theme.Text;
             nav.Controls.Add(lb);
-            x += 115;
+            x += 108;
         }
 
         var right = new FlowLayoutPanel
@@ -198,24 +196,41 @@ public class LandingForm : Form
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            Padding = new Padding(0, 13, 24, 0)
+            Padding = new Padding(0, 13, 20, 0)
         };
         lblUser.AutoSize = true;
+        lblUser.ForeColor = Theme.Text;
         lblUser.Margin = new Padding(0, 9, 12, 0);
-        btnLogin.Text = "Login";
+
+        btnPortal.Size = new Size(130, 38);
+        Theme.StyleButton(btnPortal, false);
+        btnPortal.Click += (_, _) => OnPortalClick();
+
+        btnSignUp.Text = "Sign Up";
+        btnSignUp.Size = new Size(100, 38);
+        Theme.StyleButton(btnSignUp, false);
+        btnSignUp.Click += (_, _) => OnSignUpClick();
+
         btnLogin.Size = new Size(100, 38);
-        StyleButton(btnLogin, true);
+        Theme.StyleButton(btnLogin, true);
         btnLogin.Click += (_, _) => OnLoginClick();
+
         right.Controls.Add(lblUser);
+        right.Controls.Add(btnPortal);
+        right.Controls.Add(btnSignUp);
         right.Controls.Add(btnLogin);
         nav.Controls.Add(right);
 
-        nav.Paint += (_, e) => e.Graphics.DrawLine(Pens.Black, 0, nav.Height - 1, nav.Width, nav.Height - 1);
+        nav.Paint += (_, e) =>
+        {
+            using var pen = new Pen(Theme.Primary, 2);
+            e.Graphics.DrawLine(pen, 0, nav.Height - 1, nav.Width, nav.Height - 1);
+        };
         return nav;
     }
 
     // =================================================================
-    // SECTION 1: HERO (picture + headline + Book Now)
+    // SECTION 1: HERO
     // =================================================================
     private Panel BuildHero()
     {
@@ -224,7 +239,8 @@ public class LandingForm : Form
             Dock = DockStyle.Top,
             Height = 460,
             Picture = LoadImage("hero.jpg"),
-            OverlayAlpha = 70
+            OverlayAlpha = 110,
+            OverlayColor = Color.FromArgb(90, 0, 10)
         };
         var inner = new Panel { Size = new Size(ContentW, 460), BackColor = Color.Transparent };
 
@@ -234,13 +250,12 @@ public class LandingForm : Form
             13, false, Color.White, 3, 270, 520));
 
         var btnBook = new Button { Text = "Book Now", Size = new Size(170, 48), Location = new Point(0, 365) };
-        StyleButton(btnBook, false);
+        Theme.StyleButton(btnBook, true);
+        btnBook.FlatAppearance.BorderColor = Color.White;
         btnBook.Click += (_, _) => ScrollTo("book");
 
         var btnRoutes = new Button { Text = "View Routes", Size = new Size(170, 48), Location = new Point(186, 365) };
-        StyleButton(btnRoutes, true);
-        btnRoutes.FlatAppearance.BorderColor = Color.White;
-        btnRoutes.FlatAppearance.BorderSize = 2;
+        Theme.StyleButton(btnRoutes, false);
         btnRoutes.Click += (_, _) => ScrollTo("routes");
 
         inner.Controls.Add(btnBook);
@@ -255,17 +270,17 @@ public class LandingForm : Form
     // =================================================================
     private Panel BuildBooking()
     {
-        var sec = new Panel { Dock = DockStyle.Top, Height = 540, BackColor = LightGray };
+        var sec = new Panel { Dock = DockStyle.Top, Height = 540, BackColor = Theme.Surface };
         var inner = new Panel { Size = new Size(ContentW, 540), BackColor = Color.Transparent };
 
-        inner.Controls.Add(MakeLabel("Book Your Trip", 24, true, Color.Black, 0, 28));
-        inner.Controls.Add(MakeLabel("Search live schedules, see the seats left, then reserve.", 11, false, Color.DimGray, 2, 74));
+        inner.Controls.Add(MakeLabel("Book Your Trip", 24, true, Theme.Text, 0, 28));
+        inner.Controls.Add(MakeLabel("Search live schedules, see the seats left, then reserve. Click a column header to sort.", 11, false, Theme.Muted, 2, 74));
 
-        inner.Controls.Add(MakeLabel("From", 10, false, Color.Black, 0, 112));
+        inner.Controls.Add(MakeLabel("From", 10, false, Theme.Text, 0, 112));
         cboOrigin.SetBounds(0, 134, 230, 28);
-        inner.Controls.Add(MakeLabel("To", 10, false, Color.Black, 250, 112));
+        inner.Controls.Add(MakeLabel("To", 10, false, Theme.Text, 250, 112));
         cboDestination.SetBounds(250, 134, 230, 28);
-        inner.Controls.Add(MakeLabel("Date", 10, false, Color.Black, 500, 112));
+        inner.Controls.Add(MakeLabel("Date", 10, false, Theme.Text, 500, 112));
         dtpDate.SetBounds(500, 134, 170, 28);
 
         foreach (var c in new[] { cboOrigin, cboDestination })
@@ -282,20 +297,20 @@ public class LandingForm : Form
 
         btnSearch.Text = "Search Trips";
         btnSearch.SetBounds(850, 129, 150, 38);
-        StyleButton(btnSearch, true);
+        Theme.StyleButton(btnSearch, true);
         btnSearch.Click += (_, _) => SearchTrips();
 
         grid.Location = new Point(0, 184);
         grid.Size = new Size(ContentW, 270);
-        StyleGrid();
+        Theme.StyleGrid(grid);
 
         lblStatus.AutoSize = true;
-        lblStatus.ForeColor = Color.DimGray;
+        lblStatus.ForeColor = Theme.Muted;
         lblStatus.Location = new Point(0, 472);
 
         btnReserve.Text = "Reserve Selected Trip";
-        btnReserve.SetBounds(800, 464, 200, 40);
-        StyleButton(btnReserve, true);
+        btnReserve.SetBounds(780, 464, 220, 40);
+        Theme.StyleButton(btnReserve, true);
         btnReserve.Click += (_, _) => OnReserveClick();
 
         inner.Controls.AddRange(new Control[]
@@ -307,27 +322,9 @@ public class LandingForm : Form
         return sec;
     }
 
-    private void StyleGrid()
-    {
-        grid.ReadOnly = true;
-        grid.AllowUserToAddRows = false;
-        grid.AllowUserToDeleteRows = false;
-        grid.MultiSelect = false;
-        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        grid.RowHeadersVisible = false;
-        grid.BackgroundColor = Color.White;
-        grid.BorderStyle = BorderStyle.FixedSingle;
-        grid.EnableHeadersVisualStyles = false;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = Color.Black;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        grid.ColumnHeadersHeight = 34;
-        grid.RowTemplate.Height = 30;
-        grid.DefaultCellStyle.SelectionBackColor = Color.Black;
-        grid.DefaultCellStyle.SelectionForeColor = Color.White;
-    }
-
+    // =================================================================
+    // SECTION 3: ABOUT
+    // =================================================================
     private Panel BuildAbout()
     {
         var sec = new Panel { Dock = DockStyle.Top, Height = 430, BackColor = Color.White };
@@ -336,15 +333,15 @@ public class LandingForm : Form
         var pic = new ImagePanel { Picture = LoadImage("about.jpg"), Bounds = new Rectangle(0, 55, 470, 320) };
         inner.Controls.Add(pic);
 
-        inner.Controls.Add(MakeLabel("ABOUT SEATIN", 9, true, Color.DimGray, 520, 62));
-        inner.Controls.Add(MakeLabel("Reserve With Confidence", 24, true, Color.Black, 518, 86, 480));
+        inner.Controls.Add(MakeLabel("ABOUT SEATIN", 9, true, Theme.Primary, 520, 62));
+        inner.Controls.Add(MakeLabel("Reserve With Confidence", 24, true, Theme.Text, 518, 86, 480));
         inner.Controls.Add(MakeLabel(
             "SeatIn is a real-time reservation and ticketing system for an inter-city bus and van terminal. " +
             "Passengers can check live trip schedules and reserve their seats online, while terminal staff " +
             "issue counter tickets for walk-in passengers.\n\n" +
             "Every seat is locked while you pay, so no two passengers can ever book the same seat. " +
             "Unpaid reservations are released automatically so seats go back to the people who need them.",
-            11, false, Color.DimGray, 520, 150, 470));
+            11, false, Theme.Muted, 520, 150, 470));
 
         sec.Controls.Add(inner);
         CenterInner(sec, inner);
@@ -352,18 +349,19 @@ public class LandingForm : Form
     }
 
     // =================================================================
-    // SECTION 4: WHY RIDE WITH SEATIN (3 cards)
+    // SECTION 4: WHY RIDE WITH SEATIN
     // =================================================================
     private Panel BuildWhy()
     {
-        var sec = new Panel { Dock = DockStyle.Top, Height = 360, BackColor = LightGray };
+        var sec = new Panel { Dock = DockStyle.Top, Height = 360, BackColor = Theme.Tint };
         var inner = new Panel { Size = new Size(ContentW, 360), BackColor = Color.Transparent };
 
         inner.Controls.Add(new Label
         {
             Text = "Why ride with SeatIn?",
             AutoSize = false,
-            Font = new Font("Segoe UI", 24, FontStyle.Bold),
+            Font = Theme.Ui(24, true),
+            ForeColor = Theme.Text,
             TextAlign = ContentAlignment.MiddleCenter,
             Bounds = new Rectangle(0, 30, ContentW, 50)
         });
@@ -386,21 +384,28 @@ public class LandingForm : Form
     private static Panel Card(string title, string text, Rectangle bounds)
     {
         var p = new Panel { Bounds = bounds, BackColor = Color.White };
-        p.Paint += (_, e) => e.Graphics.DrawRectangle(Pens.Black, 0, 0, p.Width - 1, p.Height - 1);
+        p.Paint += (_, e) =>
+        {
+            using var top = new SolidBrush(Theme.Primary);
+            e.Graphics.FillRectangle(top, 0, 0, p.Width, 5);
+            using var pen = new Pen(Color.FromArgb(235, 200, 204));
+            e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+        };
         p.Controls.Add(new Label
         {
             Text = title,
-            Font = new Font("Segoe UI", 13, FontStyle.Bold),
+            Font = Theme.Ui(13, true),
+            ForeColor = Theme.PrimaryDark,
             AutoSize = true,
-            Location = new Point(20, 22)
+            Location = new Point(20, 24)
         });
         p.Controls.Add(new Label
         {
             Text = text,
             AutoSize = false,
-            Font = new Font("Segoe UI", 10),
-            ForeColor = Color.DimGray,
-            Location = new Point(20, 62),
+            Font = Theme.Ui(10),
+            ForeColor = Theme.Muted,
+            Location = new Point(20, 64),
             Size = new Size(bounds.Width - 40, bounds.Height - 80)
         });
         return p;
@@ -414,8 +419,8 @@ public class LandingForm : Form
         var sec = new Panel { Dock = DockStyle.Top, Height = 420, BackColor = Color.White };
         var inner = new Panel { Size = new Size(ContentW, 420), BackColor = Color.Transparent };
 
-        inner.Controls.Add(MakeLabel("Popular Routes", 24, true, Color.Black, 0, 30));
-        inner.Controls.Add(MakeLabel("Pick a route to see its upcoming trips.", 11, false, Color.DimGray, 2, 76));
+        inner.Controls.Add(MakeLabel("Popular Routes", 24, true, Theme.Text, 0, 30));
+        inner.Controls.Add(MakeLabel("Pick a route to see its upcoming trips.", 11, false, Theme.Muted, 2, 76));
 
         routeCards.Location = new Point(0, 120);
         routeCards.Size = new Size(ContentW, 270);
@@ -451,7 +456,7 @@ public class LandingForm : Form
             {
                 Text = "Routes will appear here once the database is connected.",
                 AutoSize = true,
-                ForeColor = Color.DimGray
+                ForeColor = Theme.Muted
             });
         }
     }
@@ -459,24 +464,30 @@ public class LandingForm : Form
     private Panel RouteCard(string origin, string destination, decimal fare)
     {
         var p = new Panel { Size = new Size(230, 110), Margin = new Padding(0, 0, 20, 20), BackColor = Color.White };
-        p.Paint += (_, e) => e.Graphics.DrawRectangle(Pens.Black, 0, 0, p.Width - 1, p.Height - 1);
+        p.Paint += (_, e) =>
+        {
+            using var left = new SolidBrush(Theme.Primary);
+            e.Graphics.FillRectangle(left, 0, 0, 5, p.Height);
+            using var pen = new Pen(Color.FromArgb(235, 200, 204));
+            e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+        };
         p.Controls.Add(new Label
         {
             Text = origin + " \u2192 " + destination,
-            Font = new Font("Segoe UI", 11, FontStyle.Bold),
+            Font = Theme.Ui(11, true),
             AutoSize = false,
             AutoEllipsis = true,
-            Bounds = new Rectangle(16, 14, 200, 26)
+            Bounds = new Rectangle(18, 14, 200, 26)
         });
         p.Controls.Add(new Label
         {
             Text = "From PHP " + fare.ToString("N2"),
-            ForeColor = Color.DimGray,
+            ForeColor = Theme.Muted,
             AutoSize = true,
-            Location = new Point(16, 44)
+            Location = new Point(18, 44)
         });
-        var btn = new Button { Text = "Book", Size = new Size(90, 28), Location = new Point(16, 72) };
-        StyleButton(btn, true);
+        var btn = new Button { Text = "Book", Size = new Size(90, 28), Location = new Point(18, 72) };
+        Theme.StyleButton(btn, true);
         btn.Click += (_, _) =>
         {
             int o = cboOrigin.FindStringExact(origin);
@@ -495,18 +506,18 @@ public class LandingForm : Form
     // =================================================================
     private Panel BuildContact()
     {
-        var sec = new Panel { Dock = DockStyle.Top, Height = 320, BackColor = Color.FromArgb(24, 24, 24) };
+        var sec = new Panel { Dock = DockStyle.Top, Height = 320, BackColor = Color.FromArgb(120, 10, 24) };
         var inner = new Panel { Size = new Size(ContentW, 320), BackColor = Color.Transparent };
 
         inner.Controls.Add(MakeLabel("Get in touch with us anytime", 26, true, Color.White, 0, 50));
-        inner.Controls.Add(MakeLabel("We always strive to give you a safe and comfortable ride. Book now!", 12, false, Color.Silver, 2, 102));
-        inner.Controls.Add(MakeLabel("For more inquiries and concerns:", 10, false, Color.Silver, 2, 160));
+        inner.Controls.Add(MakeLabel("We always strive to give you a safe and comfortable ride. Book now!", 12, false, Color.FromArgb(250, 220, 224), 2, 102));
+        inner.Controls.Add(MakeLabel("For more inquiries and concerns:", 10, false, Color.FromArgb(250, 220, 224), 2, 160));
         inner.Controls.Add(MakeLabel("0900 000 0000", 14, true, Color.White, 0, 184));
         inner.Controls.Add(MakeLabel("info@seatin.com", 12, false, Color.White, 2, 216));
-        inner.Controls.Add(MakeLabel("SeatIn Central Terminal, Inter-City Bus and Van Terminal", 10, false, Color.Silver, 2, 246));
+        inner.Controls.Add(MakeLabel("SeatIn Central Terminal, Inter-City Bus and Van Terminal", 10, false, Color.FromArgb(250, 220, 224), 2, 246));
 
         var btn = new Button { Text = "Book Now", Size = new Size(180, 50), Location = new Point(780, 175) };
-        StyleButton(btn, false);
+        Theme.StyleButton(btn, false);
         btn.Click += (_, _) => ScrollTo("book");
         inner.Controls.Add(btn);
 
@@ -517,22 +528,22 @@ public class LandingForm : Form
 
     private Panel BuildFooter()
     {
-        var sec = new Panel { Dock = DockStyle.Top, Height = 100, BackColor = Color.Black };
+        var sec = new Panel { Dock = DockStyle.Top, Height = 100, BackColor = Theme.Deep };
         var inner = new Panel { Size = new Size(ContentW, 100), BackColor = Color.Transparent };
 
-        inner.Controls.Add(MakeLabel("\u00A9 2026 SeatIn. All rights reserved.  |  Group 6", 9, false, Color.Silver, 0, 38));
+        inner.Controls.Add(MakeLabel("\u00A9 2026 SeatIn. All rights reserved.  |  Group 6", 9, false, Color.FromArgb(240, 200, 205), 0, 38));
 
         var discounts = MakeLabel("Discounts", 9, true, Color.White, 800, 38);
         discounts.Cursor = Cursors.Hand;
         discounts.Click += (_, _) => MessageBox.Show(
-            "Student, Senior Citizen and PWD passengers receive a fare discount.\n" +
-            "The discount is applied automatically when you choose your passenger type while booking.",
+            "Student, Senior Citizen and PWD passengers receive a 20% fare discount.\n" +
+            "The discount follows the passenger type chosen when you sign up and is applied automatically when the fare is computed.",
             "Discounts", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
         var terms = MakeLabel("Terms and Conditions", 9, true, Color.White, 870, 38);
         terms.Cursor = Cursors.Hand;
         terms.Click += (_, _) => MessageBox.Show(
-            "1. A seat is held for 10 minutes while you complete payment.\n" +
+            "1. A seat is held for " + Data.LockMinutes + " minutes while you complete payment.\n" +
             "2. Unpaid reservations expire automatically and the seat is released.\n" +
             "3. A ticket is issued once your payment is approved.\n" +
             "4. Records are archived, never deleted.",
@@ -624,17 +635,11 @@ public class LandingForm : Form
             var table = new DataTable();
             new MySqlDataAdapter(cmd).Fill(table);
             grid.DataSource = table;
-
-            if (grid.Columns.Contains("trip_id"))
-                grid.Columns["trip_id"]!.Visible = false;
-            if (grid.Columns.Contains("Departure"))
-                grid.Columns["Departure"]!.DefaultCellStyle.Format = "MMM dd, yyyy  hh:mm tt";
-            if (grid.Columns.Contains("Fare (PHP)"))
-                grid.Columns["Fare (PHP)"]!.DefaultCellStyle.Format = "N2";
+            Theme.FinishGrid(grid, "trip_id");
 
             lblStatus.Text = table.Rows.Count == 0
                 ? "No trips found for your search."
-                : $"{table.Rows.Count} trip(s) found.";
+                : table.Rows.Count + " trip(s) found.";
         }
         catch (Exception)
         {
@@ -647,48 +652,82 @@ public class LandingForm : Form
     // =================================================================
     private void OnLoginClick()
     {
-        if (currentUser == null)
+        if (!Session.IsLoggedIn)
         {
             using var f = new LoginForm();
-            if (f.ShowDialog(this) == DialogResult.OK)
-            {
-                currentUser = f.Username;
-                currentRole = f.Role;
-            }
+            f.ShowDialog(this);
         }
         else
         {
-            currentUser = null;
-            currentRole = null;
+            Audit.Log("Logout");
+            Session.Clear();
         }
         UpdateUserLabel();
+    }
+
+    private void OnSignUpClick()
+    {
+        using var f = new SignUpForm();
+        if (f.ShowDialog(this) == DialogResult.OK)
+            Msg.Info("Your account \"" + f.CreatedUsername + "\" is ready. You can now log in.");
+    }
+
+    private void OnPortalClick()
+    {
+        Safe.Run(() =>
+        {
+            if (Session.IsAdmin)
+            {
+                using var admin = new AdminForm();
+                admin.ShowDialog(this);
+            }
+            else
+            {
+                using var mine = new MyBookingsForm();
+                mine.ShowDialog(this);
+            }
+        });
+        UpdateUserLabel();
+        SearchTrips();
     }
 
     private void OnReserveClick()
     {
         if (grid.CurrentRow == null)
         {
-            MessageBox.Show("Please select a trip first.", "SeatIn",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Msg.Info("Please select a trip first.");
             return;
         }
-        if (currentUser == null)
+        if (!Session.IsLoggedIn)
         {
-            MessageBox.Show("Please login to reserve a seat.", "SeatIn",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Msg.Info("Please login (or sign up) to reserve a seat.");
             OnLoginClick();
             return;
         }
 
-        int tripId = Convert.ToInt32(grid.CurrentRow.Cells["trip_id"].Value);
-        // TODO: open your Seat Selection / Booking form here and pass tripId.
-        MessageBox.Show($"Trip #{tripId} selected. Open the seat selection form here.", "SeatIn",
-            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        int? tripId = Theme.GridId(grid, "trip_id");
+        if (tripId == null) return;
+        if (Convert.ToInt32(grid.CurrentRow.Cells["Seats Left"].Value) <= 0)
+        {
+            Msg.Info("Sorry, this trip is fully booked.");
+            return;
+        }
+
+        // An admin booking from the public page is a counter (walk-in) ticket.
+        Safe.Run(() =>
+        {
+            using var f = new BookingForm(tripId.Value, Session.IsAdmin);
+            f.ShowDialog(this);
+        });
+        SearchTrips();
     }
 
     private void UpdateUserLabel()
     {
-        lblUser.Text = currentUser == null ? "" : $"{currentUser} ({currentRole})";
-        btnLogin.Text = currentUser == null ? "Login" : "Logout";
+        lblUser.Text = Session.IsLoggedIn ? Session.Username + " (" + Session.Role + ")" : "";
+        btnLogin.Text = Session.IsLoggedIn ? "Logout" : "Login";
+        btnPortal.Visible = Session.IsLoggedIn;
+        btnPortal.Text = Session.IsAdmin ? "Admin Panel" : "My Bookings";
+        btnSignUp.Visible = !Session.IsLoggedIn;
     }
 }

@@ -7,12 +7,13 @@ public class ImagePanel : Panel
 {
     public Image? Picture { get; set; }
     public int OverlayAlpha { get; set; }
+    public Color OverlayColor { get; set; } = Color.Black;
 
     public ImagePanel()
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
-        BackColor = Color.FromArgb(30, 30, 30);
+        BackColor = Theme.PrimaryDark; // shown when no picture file exists
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -28,7 +29,7 @@ public class ImagePanel : Panel
         }
         if (OverlayAlpha > 0)
         {
-            using var brush = new SolidBrush(Color.FromArgb(OverlayAlpha, 0, 0, 0));
+            using var brush = new SolidBrush(Color.FromArgb(OverlayAlpha, OverlayColor));
             e.Graphics.FillRectangle(brush, ClientRectangle);
         }
     }

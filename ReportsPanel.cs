@@ -1,0 +1,112 @@
+namespace SeatIn;
+
+/// <summary>Admin: pick a report, preview it and print it (or save it as PDF).</summary>
+public class ReportsPanel : UserControl, IRefreshable
+{
+    private readonly ComboBox cboReport = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox cboTrip = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly DateTimePicker dtpFrom = new() { Format = DateTimePickerFormat.Short };
+    private readonly DateTimePicker dtpTo = new() { Format = DateTimePickerFormat.Short };
+    private readonly Label lblTrip = new() { Text = "Trip", AutoSize = true };
+    private readonly Label lblFrom = new() { Text = "From date", AutoSize = true };
+    private readonly Label lblTo = new() { Text = "To date", AutoSize = true };
+    private readonly Label lblHelp = new() { AutoSize = false, ForeColor = Theme.Muted };
+
+    public ReportsPanel()
+    {
+        Dock = DockStyle.Fill;
+        BackColor = Color.White;
+        Font = Theme.Ui();
+
+        Controls.Add(new Label
+        {
+            Text = "Reports",
+            Font = Theme.Ui(16, true),
+            ForeColor = Theme.PrimaryDark,
+            AutoSize = true,
+            Location = new Point(30, 24)
+        });
+
+        Controls.Add(new Label { Text = "Report", AutoSize = true, Location = new Point(30, 80) });
+        cboReport.SetBounds(30, 104, 320, 28);
+        cboReport.Items.AddRange(new object[] { "Trip Manifest", "Sales Report", "Passenger List" });
+        cboReport.SelectedIndex = 0;
+        cboReport.SelectedIndexChanged += (_, _) => ToggleInputs();
+        Controls.Add(cboReport);
+
+        lblTrip.Location = new Point(30, 150);
+        cboTrip.SetBounds(30, 174, 520, 28);
+        lblFrom.Location = new Point(30, 150);
+        dtpFrom.SetBounds(30, 174, 150, 28);
+        lblTo.Location = new Point(210, 150);
+        dtpTo.SetBounds(210, 174, 150, 28);
+        dtpFrom.Value = DateTime.Today.AddDays(-7);
+        dtpTo.Value = DateTime.Today.AddDays(7);
+        Controls.AddRange(new Control[] { lblTrip, cboTrip, lblFrom, dtpFrom, lblTo, dtpTo });
+
+        lblHelp.SetBounds(30, 222, 620, 50);
+        Controls.Add(lblHelp);
+
+        var btn = Theme.MakeButton("Preview / Print Report", (_, _) => Generate(), true, 220, 42);
+        btn.Location = new Point(30, 284);
+        Controls.Add(btn);
+
+        Controls.Add(new Label
+        {
+            Text = "In the preview window use the printer button and choose \"Microsoft Print to PDF\" to save a PDF copy.",
+            ForeColor = Theme.Muted,
+            AutoSize = true,
+            Location = new Point(30, 340)
+        });
+        ToggleInputs();
+    }
+
+    private void ToggleInputs()
+    {
+        bool manifest = cboReport.SelectedIndex == 0;
+        lblTrip.Visible = cboTrip.Visible = manifest;
+        lblFrom.Visible = dtpFrom.Visible = lblTo.Visible = dtpTo.Visible = !manifest;
+        lblHelp.Text = cboReport.SelectedIndex switch
+        {
+            0 => "Lists every paid passenger on the chosen trip with seat, ticket number and fare. Give this to the driver or dispatcher.",
+            1 => "Lists all approved payments in the date range with online and walk-in subtotals.",
+            _ => "Lists paid passengers for trips departing within the date range."
+        };
+    }
+
+    public void RefreshData()
+    {
+        Safe.Run(() =>
+        {
+            Session.RequireAdmin();
+            using var conn = Db.Open();
+            cboTrip.Items.Clear();
+            cboTrip.Items.AddRange(Data.Options(conn,
+                @"SELECT t.trip_id, CONCAT(r.origin, ' to ', r.destination, '  -  ', DATE_FORMAT(t.departure, '%b %d, %Y %h:%i %p'))
+                  FROM trip t JOIN route r ON r.route_id = t.route_id
+                  WHERE t.is_archived = 0 ORDER BY t.departure DESC LIMIT 200"));
+            if (cboTrip.Items.Count > 0) cboTrip.SelectedIndex = 0;
+        });
+    }
+
+    private void Generate() => Safe.Run(() =>
+    {
+        Session.RequireAdmin();
+        ReportDocument doc;
+        if (cboReport.SelectedIndex == 0)
+        {
+            if (cboTrip.SelectedIndex < 0) throw new UserException("Please select a trip.");
+            doc = ReportService.Manifest(Data.IdOf(cboTrip.Text));
+        }
+        else
+        {
+            if (dtpFrom.Value.Date > dtpTo.Value.Date)
+                throw new UserException("The start date must not be after the end date.");
+            doc = cboReport.SelectedIndex == 1
+                ? ReportService.Sales(dtpFrom.Value, dtpTo.Value)
+                : ReportService.Passengers(dtpFrom.Value, dtpTo.Value);
+        }
+        Audit.Log("Generated report: " + doc.Title);
+        ReportService.Preview(FindForm(), doc);
+    }, "The report could not be generated. Please try again.");
+}
