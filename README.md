@@ -15,6 +15,35 @@
 - Seats are labelled like the mockup (1A, 1B, 1C, 1D, 2A ...). Booking statuses: Pending = reserved/unpaid, Paid = confirmed, Cancelled, Expired.
 - Delete `ImagePanel.cs`, `MyBookingsForm.cs` and `BookingForm.cs` from your folder if they are still there (replaced by `SeatPicker.cs`, `MyBookingsPanel.cs`, `WalkInForm.cs`).
 
+## Payments: SeatInPay (simulated gateway)
+GCash, MariBank and Cash. GCash and MariBank go through **SeatInPay**, our own simulated gateway with its own
+wallets and transaction ledger. It follows the same steps as a real wallet, but **no real money moves** and every
+window says so.
+
+Customer flow: choose GCash or MariBank > enter the wallet mobile number > receive an SMS code (shown in a simulated
+phone notification) > enter the code > enter the PIN > payment succeeds or fails > ticket.
+
+What the gateway checks: unknown account, wrong or expired SMS code (3 tries), wrong PIN (3 tries), insufficient
+balance, checkout timeout (10 minutes), resend limit (30 seconds). The debit, the ledger entry and the ticket happen in
+one database transaction, so a failed payment never leaves a half-paid booking. Cancelling a paid booking or a trip
+refunds the wallet.
+
+Demo wallets (created on first run):
+
+| Provider | Mobile | PIN | Balance |
+|---|---|---|---|
+| GCash | 09171234567 | 1234 | 10,000 |
+| GCash | 09181112222 | 4321 | 150 (try an expensive trip to see "insufficient balance") |
+| MariBank | 09191234567 | 123456 | 10,000 |
+| MariBank | 09201112222 | 654321 | 100 |
+
+Admin > **Payments** shows every transaction (search and filter), the totals, and the wallets (Top Up, Add Wallet).
+Cash: the passenger holds a seat for 30 minutes and pays at the counter; the admin presses **Accept Cash** in Bookings.
+Walk-in tickets can be paid by Cash, GCash or MariBank.
+
+Be upfront in your defense: this is a simulation of a payment gateway. A production system would call a licensed
+provider (PayMongo, Maya, HitPay) from a backend server.
+
 ## Rubric map
 | # | Criteria | Where |
 |---|----------|-------|

@@ -86,11 +86,13 @@ public class MyBookingsPanel : UserControl, IRefreshable
                        " + Data.SeatSql + @" AS `Seat`,
                        rv.total_fare AS `Fare (PHP)`,
                        rv.status AS `Status`,
+                       " + Data.PaymentStateSql + @" AS `Payment`,
                        rv.created_at AS `Booked On`
                 FROM reservation rv
                 JOIN trip t ON t.trip_id = rv.trip_id
                 JOIN route r ON r.route_id = t.route_id
                 LEFT JOIN seat s ON s.reservation_id = rv.reservation_id
+                LEFT JOIN payment py ON py.reservation_id = rv.reservation_id
                 WHERE rv.user_id = @uid AND rv.is_archived = 0");
 
             var ps = new List<(string, object?)> { ("uid", Session.UserId) };
@@ -122,13 +124,24 @@ public class MyBookingsPanel : UserControl, IRefreshable
         if (id == null) { Msg.Info("Please select a booking first."); return; }
 
         var v = FieldDialog.Ask(FindForm(), "Pay Booking",
-            new[] { new Field("m", "Payment method", FieldKind.Combo, "", Data.OnlineMethods) }, null, "Pay Now");
+            new[] { new Field("m", "Payment method", FieldKind.Combo, "", Data.OnlineMethods) }, null, "Continue");
         if (v == null) return;
+        string method = v["m"];
 
-        using var conn = Db.Open();
-        string ticketNo = Data.Pay(conn, id.Value, v["m"]);
-        Audit.Log("Payment approved, ticket " + ticketNo + " issued (online)");
-        using (var t = new TicketForm(ticketNo)) t.ShowDialog(FindForm());
+        if (method == "Cash")
+        {
+            Msg.Info("Pay in cash at the terminal counter and show this reference:\n" +
+                     Theme.GridText(grid, "Reference") +
+                     "\n\nThe seat is released automatically if the hold runs out first.");
+            return;
+        }
+
+        string? ticketNo = CheckoutForm.Run(FindForm(), id.Value, method);
+        if (ticketNo != null)
+        {
+            using var t = new TicketForm(ticketNo);
+            t.ShowDialog(FindForm());
+        }
         RefreshData();
     });
 

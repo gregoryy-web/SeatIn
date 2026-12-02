@@ -148,13 +148,36 @@ public class WalkInForm : Form
 
         try
         {
-            using var conn = Db.Open();
+            string method = cboMethod.Text;
             int seatNo = picker.SelectedSeatNo;
-            var res = Data.Reserve(conn, tripId, picker.SelectedSeatId.Value, null,
-                txtName.Text.Trim(), txtContact.Text.Trim(), "Walk-in", cboType.Text);
-            string ticketNo = Data.Pay(conn, res.ReservationId, cboMethod.Text);
-            Audit.Log("Walk-in ticket " + ticketNo + " issued, seat " + Data.SeatLabel(seatNo) + " on trip " + tripId);
+            string seatLabel = Data.SeatLabel(seatNo);
+            (int ReservationId, string Reference, decimal Fare) res;
+            using (var conn = Db.Open())
+            {
+                res = Data.Reserve(conn, tripId, picker.SelectedSeatId.Value, null,
+                    txtName.Text.Trim(), txtContact.Text.Trim(), "Walk-in", cboType.Text);
+            }
 
+            string? ticketNo;
+            if (method == "Cash")
+            {
+                using var conn = Db.Open();
+                ticketNo = Data.PayCash(conn, res.ReservationId);
+            }
+            else
+            {
+                ticketNo = CheckoutForm.Run(this, res.ReservationId, method);
+            }
+
+            if (ticketNo == null)
+            {
+                Msg.Info("The payment was not completed. The seat is on hold: open the Bookings tab to finish it or cancel it.");
+                DialogResult = DialogResult.Cancel;
+                Close();
+                return;
+            }
+
+            Audit.Log("Walk-in ticket " + ticketNo + " issued (" + method + "), seat " + seatLabel + " on trip " + tripId);
             using (var t = new TicketForm(ticketNo)) t.ShowDialog(this);
             DialogResult = DialogResult.OK;
             Close();

@@ -193,6 +193,14 @@ public class TripsPanel : UserControl, IRefreshable
             {
                 foreach (string sql in new[]
                 {
+                    @"UPDATE gw_wallet w SET w.balance = w.balance + COALESCE((SELECT SUM(t.amount) FROM gw_transaction t
+                        JOIN reservation r1 ON r1.reservation_id = t.reservation_id
+                        WHERE t.wallet_id = w.wallet_id AND r1.trip_id = @t AND t.status = 'Succeeded'), 0)
+                      WHERE w.wallet_id IN (SELECT t2.wallet_id FROM gw_transaction t2
+                        JOIN reservation r2 ON r2.reservation_id = t2.reservation_id
+                        WHERE r2.trip_id = @t AND t2.status = 'Succeeded')",
+                    @"UPDATE gw_transaction t3 JOIN reservation r3 ON r3.reservation_id = t3.reservation_id
+                      SET t3.status = 'Refunded' WHERE r3.trip_id = @t AND t3.status = 'Succeeded'",
                     @"UPDATE payment p JOIN reservation rv ON rv.reservation_id = p.reservation_id
                       SET p.status = 'Refunded' WHERE rv.trip_id = @t AND rv.status = 'Paid' AND p.status = 'Approved'",
                     "UPDATE reservation SET status = 'Cancelled' WHERE trip_id = @t AND status IN ('Pending','Paid')"

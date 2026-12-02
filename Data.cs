@@ -12,8 +12,21 @@ public static class Data
     public const int LockMinutes = 10;
 
     public static readonly string[] PassengerTypes = { "Regular", "Student", "Senior Citizen", "PWD" };
-    public static readonly string[] OnlineMethods = { "GCash", "Maya", "Credit/Debit Card" };
-    public static readonly string[] CounterMethods = { "Cash", "GCash", "Credit/Debit Card" };
+    // Must match the values allowed by payment.method (DbSetup adds MariBank to the enum).
+    public static readonly string[] OnlineMethods = { "GCash", "MariBank", "Cash" };
+    public static readonly string[] CounterMethods = { "Cash", "GCash", "MariBank" };
+
+    public const int CashHoldMinutes = 30;      // passenger chose "pay cash at the counter"
+    public const int GatewayHoldMinutes = 12;    // seat stays held while a SeatInPay checkout is open
+
+    public static bool IsGateway(string method) => method == "GCash" || method == "MariBank";
+
+    /// <summary>Payment column for grids (the payment table must be aliased as py).</summary>
+    public const string PaymentStateSql =
+        "CASE WHEN py.payment_id IS NULL THEN '-' " +
+        "WHEN py.status = 'Approved' THEN CONCAT(py.method, ' - paid') " +
+        "WHEN py.status = 'Refunded' THEN CONCAT(py.method, ' - refunded') " +
+        "ELSE py.status END";
 
     // ---------------------------------------------------------------- helpers
     public static MySqlCommand Cmd(MySqlConnection conn, MySqlTransaction? tx, string sql,
@@ -113,8 +126,10 @@ public static class Data
     /// </summary>
     public static (int ReservationId, string Reference, decimal Fare) Reserve(
         MySqlConnection conn, int tripId, int seatId, int? passengerId,
-        string? walkInName, string? walkInContact, string bookingType, string passengerType)
+        string? walkInName, string? walkInContact, string bookingType, string passengerType,
+        int holdMinutes = LockMinutes)
     {
+        if (holdMinutes < 1 || holdMinutes > 120) holdMinutes = LockMinutes;
         Session.RequireLogin();
         if (bookingType == "Walk-in")
             Session.RequireAdmin();
@@ -157,7 +172,7 @@ public static class Data
             }
 
             using (var lk = Cmd(conn, tx,
-                "UPDATE seat SET status = 'Locked', lock_expiry = DATE_ADD(NOW(), INTERVAL " + LockMinutes +
+                "UPDATE seat SET status = 'Locked', lock_expiry = DATE_ADD(NOW(), INTERVAL " + holdMinutes +
                 " MINUTE) WHERE seat_id = @s AND trip_id = @t AND status = 'Available'",
                 ("s", seatId), ("t", tripId)))
             {
@@ -194,68 +209,106 @@ public static class Data
         }
     }
 
-    /// <summary>Approves the payment, books the seat and issues the digital ticket. Returns the ticket number.</summary>
-    public static string Pay(MySqlConnection conn, int reservationId, string method)
+    // ================================================================ payments
+    private static (decimal Fare, string Status, int? Owner, string Reference) ReadReservation(
+        MySqlConnection conn, MySqlTransaction? tx, int reservationId, bool forUpdate)
+    {
+        using var q = Cmd(conn, tx,
+            "SELECT total_fare, status, user_id, reference_no FROM reservation WHERE reservation_id = @r" +
+            (forUpdate ? " FOR UPDATE" : ""), ("r", reservationId));
+        using var rd = q.ExecuteReader();
+        if (!rd.Read()) throw new UserException("Reservation not found.");
+        int? owner = rd.IsDBNull(2) ? null : Convert.ToInt32(rd.GetValue(2));
+        if (!Session.IsAdmin && owner != Session.UserId) throw new UnauthorizedAccessException();
+        return (rd.GetDecimal(0), rd.GetString(1), owner, rd.GetString(3));
+    }
+
+    /// <summary>Fare, reference and status of a booking the current user is allowed to see.</summary>
+    public static (decimal Fare, string Reference, string Status) ReservationPayInfo(MySqlConnection conn, int reservationId)
     {
         Session.RequireLogin();
-        if (!CounterMethods.Contains(method) && !OnlineMethods.Contains(method))
-            throw new UserException("Please choose a valid payment method.");
+        var r = ReadReservation(conn, null, reservationId, false);
+        return (r.Fare, r.Reference, r.Status);
+    }
 
+    /// <summary>One payment row per reservation (the table has a unique key on reservation_id).</summary>
+    private static int UpsertPayment(MySqlConnection conn, MySqlTransaction tx, int reservationId, decimal amount,
+        string method, string status, string? gatewayRef, string? checkoutUrl, bool paidNow)
+    {
+        int? existing = null;
+        string existingStatus = "";
+        using (var f = Cmd(conn, tx, "SELECT payment_id, status FROM payment WHERE reservation_id = @r FOR UPDATE",
+                   ("r", reservationId)))
+        using (var rd = f.ExecuteReader())
+        {
+            if (rd.Read())
+            {
+                existing = Convert.ToInt32(rd.GetValue(0));
+                existingStatus = rd.GetString(1);
+            }
+        }
+        if (existing != null && existingStatus == "Approved")
+            throw new UserException("This booking is already paid.");
+
+        string paidAt = paidNow ? "NOW()" : "NULL";
+        if (existing == null)
+        {
+            using var ins = Cmd(conn, tx,
+                "INSERT INTO payment (reservation_id, amount, method, status, paid_at, gateway_ref, checkout_url) " +
+                "VALUES (@r, @a, @m, @s, " + paidAt + ", @g, @u)",
+                ("r", reservationId), ("a", amount), ("m", method), ("s", status), ("g", gatewayRef), ("u", checkoutUrl));
+            ins.ExecuteNonQuery();
+            return (int)ins.LastInsertedId;
+        }
+
+        using var up = Cmd(conn, tx,
+            "UPDATE payment SET amount = @a, method = @m, status = @s, paid_at = " + paidAt + ", " +
+            "gateway_ref = COALESCE(@g, gateway_ref), checkout_url = COALESCE(@u, checkout_url) WHERE payment_id = @p",
+            ("a", amount), ("m", method), ("s", status), ("g", gatewayRef), ("u", checkoutUrl), ("p", existing));
+        up.ExecuteNonQuery();
+        return existing.Value;
+    }
+
+    /// <summary>Admin takes cash at the counter: approves the payment and issues the ticket.</summary>
+    public static string PayCash(MySqlConnection conn, int reservationId)
+    {
+        Session.RequireAdmin();
+        return Finalize(conn, reservationId, "Cash", null, true);
+    }
+    
+    /// <summary>
+    /// Pays a booking the right way for its method: GCash/MariBank open the SeatInPay checkout,
+    /// Cash is taken by an admin at the counter. Returns the ticket number.
+    /// </summary>
+    public static string Pay(MySqlConnection conn, int reservationId, string method, IWin32Window? owner = null)
+    {
+        Session.RequireLogin();
+
+        if (IsGateway(method))
+        {
+            string? ticket = CheckoutForm.Run(owner, reservationId, method);
+            if (ticket == null)
+                throw new UserException("The payment was not completed.");
+            return ticket;
+        }
+
+        if (method == "Cash")
+        {
+            if (!Session.IsAdmin)
+                throw new UserException("Cash is paid at the counter. Your seat is held for " + CashHoldMinutes + " minutes.");
+            return PayCash(conn, reservationId);
+        }
+
+        throw new UserException("Unsupported payment method.");
+    }
+
+    private static string Finalize(MySqlConnection conn, int reservationId, string method, string? gatewayRef,
+        bool requireFreshHold)
+    {
         using var tx = conn.BeginTransaction();
         try
         {
-            decimal fare = 0m;
-            string status = "";
-            int? owner = null;
-            using (var q = Cmd(conn, tx,
-                "SELECT total_fare, status, user_id FROM reservation WHERE reservation_id = @r FOR UPDATE",
-                ("r", reservationId)))
-            using (var rd = q.ExecuteReader())
-            {
-                if (!rd.Read()) throw new UserException("Reservation not found.");
-                fare = rd.GetDecimal(0);
-                status = rd.GetString(1);
-                owner = rd.IsDBNull(2) ? null : Convert.ToInt32(rd.GetValue(2));
-            }
-
-            if (!Session.IsAdmin && owner != Session.UserId)
-                throw new UnauthorizedAccessException();
-            if (status != "Pending")
-                throw new UserException("This reservation can no longer be paid (" + status + ").");
-
-            using (var seat = Cmd(conn, tx,
-                @"UPDATE seat SET status = 'Booked', lock_expiry = NULL
-                  WHERE reservation_id = @r AND status = 'Locked' AND lock_expiry >= NOW()",
-                ("r", reservationId)))
-            {
-                if (seat.ExecuteNonQuery() != 1)
-                    throw new UserException("Your seat hold has expired. Please book again.");
-            }
-
-            int paymentId;
-            using (var pay = Cmd(conn, tx,
-                @"INSERT INTO payment (reservation_id, amount, method, status, paid_at)
-                  VALUES (@r, @a, @m, 'Approved', NOW())",
-                ("r", reservationId), ("a", fare), ("m", method)))
-            {
-                pay.ExecuteNonQuery();
-                paymentId = (int)pay.LastInsertedId;
-            }
-
-            using (var up = Cmd(conn, tx,
-                "UPDATE reservation SET status = 'Paid' WHERE reservation_id = @r", ("r", reservationId)))
-            {
-                up.ExecuteNonQuery();
-            }
-
-            string ticketNo = "TKT-" + DateTime.Now.ToString("yyMMdd") + "-" + paymentId.ToString("D6");
-            using (var tk = Cmd(conn, tx,
-                "INSERT INTO ticket (ticket_no, payment_id, issued_at) VALUES (@n, @p, NOW())",
-                ("n", ticketNo), ("p", paymentId)))
-            {
-                tk.ExecuteNonQuery();
-            }
-
+            string ticketNo = FinalizeIn(conn, tx, reservationId, method, gatewayRef, requireFreshHold);
             tx.Commit();
             return ticketNo;
         }
@@ -264,6 +317,43 @@ public static class Data
             tx.Rollback();
             throw;
         }
+    }
+
+    /// <summary>Marks the booking Paid and issues the ticket inside a transaction the caller controls.</summary>
+    public static string FinalizeIn(MySqlConnection conn, MySqlTransaction tx, int reservationId, string method,
+        string? gatewayRef, bool requireFreshHold)
+    {
+        var res = ReadReservation(conn, tx, reservationId, true);
+        if (res.Status != "Pending")
+            throw new UserException("This reservation can no longer be paid (" + res.Status + ").");
+
+        string holdRule = requireFreshHold ? " AND lock_expiry >= NOW()" : "";
+        using (var seat = Cmd(conn, tx,
+            "UPDATE seat SET status = 'Booked', lock_expiry = NULL " +
+            "WHERE reservation_id = @r AND status = 'Locked'" + holdRule, ("r", reservationId)))
+        {
+            if (seat.ExecuteNonQuery() != 1)
+                throw new UserException(requireFreshHold
+                    ? "The seat hold has expired. Please book again."
+                    : "The seat hold ended before the payment finished. Please book again.");
+        }
+
+        int paymentId = UpsertPayment(conn, tx, reservationId, res.Fare, method, "Approved", gatewayRef, null, true);
+
+        using (var up = Cmd(conn, tx,
+            "UPDATE reservation SET status = 'Paid' WHERE reservation_id = @r", ("r", reservationId)))
+        {
+            up.ExecuteNonQuery();
+        }
+
+        string ticketNo = "TKT-" + DateTime.Now.ToString("yyMMdd") + "-" + paymentId.ToString("D6");
+        using (var tk = Cmd(conn, tx,
+            "INSERT INTO ticket (ticket_no, payment_id, issued_at) VALUES (@n, @p, NOW())",
+            ("n", ticketNo), ("p", paymentId)))
+        {
+            tk.ExecuteNonQuery();
+        }
+        return ticketNo;
     }
 
     /// <summary>Cancels a reservation, refunds an approved payment and frees the seat.</summary>
@@ -298,8 +388,17 @@ public static class Data
 
             foreach (string sql in new[]
             {
+                // SeatInPay: money goes back to the wallet, unfinished checkouts are closed
+                @"UPDATE gw_wallet w SET w.balance = w.balance + COALESCE((SELECT SUM(t.amount) FROM gw_transaction t
+                    WHERE t.wallet_id = w.wallet_id AND t.reservation_id = @r AND t.status = 'Succeeded'), 0)
+                  WHERE w.wallet_id IN (SELECT t2.wallet_id FROM gw_transaction t2
+                    WHERE t2.reservation_id = @r AND t2.status = 'Succeeded')",
+                "UPDATE gw_transaction SET status = 'Refunded' WHERE reservation_id = @r AND status = 'Succeeded'",
+                @"UPDATE gw_transaction SET status = 'Cancelled', failure_reason = 'Booking cancelled', completed_at = NOW()
+                  WHERE reservation_id = @r AND status IN ('Created', 'OtpSent', 'OtpVerified')",
                 "UPDATE reservation SET status = 'Cancelled' WHERE reservation_id = @r",
                 "UPDATE payment SET status = 'Refunded' WHERE reservation_id = @r AND status = 'Approved'",
+                "UPDATE payment SET status = 'Failed' WHERE reservation_id = @r AND status = 'Pending'",
                 "UPDATE seat SET status = 'Available', reservation_id = NULL, lock_expiry = NULL WHERE reservation_id = @r"
             })
             {

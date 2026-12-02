@@ -55,6 +55,7 @@ public class ReservationsPanel : UserControl, IRefreshable
 
         var actions = Theme.Bar();
         actions.Controls.Add(Theme.MakeButton("Issue Walk-in Ticket", (_, _) => IssueWalkIn(), true, 190));
+        actions.Controls.Add(Theme.MakeButton("Accept Cash", (_, _) => AcceptCash(), false, 130));
         actions.Controls.Add(Theme.MakeButton("Update Booking", (_, _) => UpdateBooking(), false, 150));
         actions.Controls.Add(Theme.MakeButton("Cancel Booking", (_, _) => CancelBooking(), false, 150));
         actions.Controls.Add(Theme.MakeButton("View Ticket", (_, _) => ViewTicket(), false, 120));
@@ -92,12 +93,15 @@ public class ReservationsPanel : UserControl, IRefreshable
                        " + Data.SeatSql + @" AS `Seat`,
                        rv.total_fare AS `Fare (PHP)`,
                        rv.status AS `Status`,
+                       " + Data.PaymentStateSql + @" AS `Payment`,
+                       py.gateway_ref AS `Payment Ref`,
                        rv.created_at AS `Booked On`
                 FROM reservation rv
                 JOIN passenger p ON p.passenger_id = rv.passenger_id
                 JOIN trip t ON t.trip_id = rv.trip_id
                 JOIN route r ON r.route_id = t.route_id
                 LEFT JOIN seat s ON s.reservation_id = rv.reservation_id
+                LEFT JOIN payment py ON py.reservation_id = rv.reservation_id
                 WHERE rv.is_archived = @arch");
             var ps = new List<(string, object?)> { ("arch", chkArchived.Checked ? 1 : 0) };
 
@@ -153,6 +157,23 @@ public class ReservationsPanel : UserControl, IRefreshable
 
         using var f = new WalkInForm(Data.IdOf(v["trip"]));
         f.ShowDialog(FindForm());
+        RefreshData();
+    });
+
+    private void AcceptCash() => Safe.Run(() =>
+    {
+        Session.RequireAdmin();
+        int? id = Theme.GridId(grid, "reservation_id");
+        if (id == null) { Msg.Info("Please select a booking first."); return; }
+        if (Theme.GridText(grid, "Status") != "Pending")
+            throw new UserException("Only pending bookings can be paid. This one is " + Theme.GridText(grid, "Status") + ".");
+        if (!Msg.Confirm("Collect PHP " + Theme.GridText(grid, "Fare (PHP)") + " in cash for " +
+                         Theme.GridText(grid, "Passenger") + " and issue the ticket?")) return;
+
+        using var conn = Db.Open();
+        string ticketNo = Data.PayCash(conn, id.Value);
+        Audit.Log("Cash accepted at counter, ticket " + ticketNo);
+        using (var t = new TicketForm(ticketNo)) t.ShowDialog(FindForm());
         RefreshData();
     });
 
