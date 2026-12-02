@@ -62,7 +62,7 @@ public static class ReportService
               JOIN payment py ON py.reservation_id = rv.reservation_id AND py.status = 'Approved'
               JOIN ticket tk ON tk.payment_id = py.payment_id
               WHERE rv.trip_id = @t AND rv.status = 'Paid'
-              ORDER BY s.seat_no", ("t", tripId));
+              ORDER BY CAST(s.seat_no AS UNSIGNED)", ("t", tripId));
 
         decimal total = 0m;
         foreach (DataRow r in table.Rows) total += Convert.ToDecimal(r["Fare (PHP)"]);

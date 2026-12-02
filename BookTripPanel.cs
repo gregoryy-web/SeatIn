@@ -261,7 +261,7 @@ public class BookTripPanel : UserControl, IRefreshable
         decimal rate = Data.DiscountRate(type);
         bool has = picker.SelectedSeatId != null;
 
-        lblSeat.Text = has ? Data.SeatLabel(picker.SelectedSeatNo) : "none";
+        lblSeat.Text = has ? Data.SeatLabel(picker.SelectedSeatNo) : "tap a green seat";
         lblFareCaption.Text = rate > 0 ? "Fare (" + type + ", " + (int)(rate * 100) + "% off)" : "Fare (" + type + ")";
         lblFare.Text = tripId == null ? "-" : "PHP " + fare.ToString("N2");
         lblTotal.Text = has ? "PHP " + fare.ToString("N2") : "PHP 0.00";

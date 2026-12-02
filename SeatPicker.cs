@@ -98,7 +98,7 @@ public class SeatPicker : Panel
 
         var seats = new List<(int Id, int No, string Status)>();
         using (var cmd = Data.Cmd(conn, null,
-            "SELECT seat_id, seat_no, status FROM seat WHERE trip_id = @t ORDER BY seat_no", ("t", tripId)))
+            "SELECT seat_id, seat_no, status FROM seat WHERE trip_id = @t ORDER BY CAST(seat_no AS UNSIGNED)", ("t", tripId)))
         using (var rd = cmd.ExecuteReader())
         {
             while (rd.Read())

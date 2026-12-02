@@ -74,13 +74,31 @@ public static class Theme
     {
         b.UseVisualStyleBackColor = false;
         b.FlatStyle = FlatStyle.Flat;
-        b.Cursor = Cursors.Hand;
         b.Font = Ui(10, true);
-        b.BackColor = filled ? Primary : Color.White;
-        b.ForeColor = filled ? Color.White : Primary;
-        b.FlatAppearance.BorderColor = Primary;
         b.FlatAppearance.BorderSize = 1;
-        b.FlatAppearance.MouseOverBackColor = filled ? PrimaryDark : Tint;
+
+        void Apply()
+        {
+            if (b.Enabled)
+            {
+                b.Cursor = Cursors.Hand;
+                b.BackColor = filled ? Primary : Color.White;
+                b.ForeColor = filled ? Color.White : Primary;
+                b.FlatAppearance.BorderColor = Primary;
+                b.FlatAppearance.MouseOverBackColor = filled ? PrimaryDark : Tint;
+            }
+            else
+            {
+                // Clearly grey so nobody mistakes a disabled button for an active one.
+                b.Cursor = Cursors.No;
+                b.BackColor = Color.FromArgb(235, 231, 232);
+                b.ForeColor = Color.FromArgb(150, 145, 146);
+                b.FlatAppearance.BorderColor = Color.FromArgb(215, 208, 210);
+                b.FlatAppearance.MouseOverBackColor = Color.FromArgb(235, 231, 232);
+            }
+        }
+        b.EnabledChanged += (_, _) => Apply();
+        Apply();
     }
 
     public static Button MakeButton(string text, EventHandler onClick, bool filled = true, int width = 140, int height = 36)
