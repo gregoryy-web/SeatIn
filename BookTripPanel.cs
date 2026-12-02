@@ -52,6 +52,8 @@ public class BookTripPanel : UserControl, IRefreshable
         grid.SelectionChanged += (_, _) => OnTripChanged();
         picker.SelectionChanged += (_, _) => UpdateSummary();
         chkAny.CheckedChanged += (_, _) => dtp.Enabled = !chkAny.Checked;
+        cboMethod.SelectedIndexChanged += (_, _) => UpdatePayText();
+        UpdatePayText();
         txtSearch.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter) { LoadTrips(null); e.SuppressKeyPress = true; }
@@ -270,6 +272,11 @@ public class BookTripPanel : UserControl, IRefreshable
     }
 
     // ------------------------------------------------------------ actions
+    private void UpdatePayText()
+    {
+        btnPay.Text = cboMethod.Text == "Cash" ? "Reserve - Pay Cash at Counter" : "Pay with " + cboMethod.Text;
+    }
+
     private void Submit(bool payNow)
     {
         lblError.Text = "";
@@ -280,24 +287,45 @@ public class BookTripPanel : UserControl, IRefreshable
             if (Session.PassengerId == null)
                 throw new UserException("Your account has no passenger profile. Please sign up again.");
 
-            using var conn = Db.Open();
+            string method = cboMethod.Text;
+            bool cash = method == "Cash";
             int seatNo = picker.SelectedSeatNo;
-            var res = Data.Reserve(conn, tripId.Value, picker.SelectedSeatId.Value, Session.PassengerId,
-                null, null, "Online", Session.DiscountType);
-            Audit.Log("Reserved seat " + Data.SeatLabel(seatNo) + " on trip " + tripId + " (ref " + res.Reference + ")");
+            string seatLabel = Data.SeatLabel(seatNo);
+
+            (int ReservationId, string Reference, decimal Fare) res;
+            using (var conn = Db.Open())
+            {
+                res = Data.Reserve(conn, tripId.Value, picker.SelectedSeatId.Value, Session.PassengerId,
+                    null, null, "Online", Session.DiscountType,
+                    payNow && cash ? Data.CashHoldMinutes : Data.LockMinutes);
+            }
+            Audit.Log("Reserved seat " + seatLabel + " on trip " + tripId + " (ref " + res.Reference + ")");
 
             if (!payNow)
             {
-                Msg.Info("Seat " + Data.SeatLabel(seatNo) + " is held for " + Data.LockMinutes + " minutes.\n" +
+                Msg.Info("Seat " + seatLabel + " is held for " + Data.LockMinutes + " minutes.\n" +
                          "Reference: " + res.Reference + "\n\n" +
                          "Open My Bookings to pay before the hold runs out, or the seat is released automatically.");
             }
+            else if (cash)
+            {
+                Msg.Info("Seat " + seatLabel + " is held for " + Data.CashHoldMinutes + " minutes.\n\n" +
+                         "Pay PHP " + res.Fare.ToString("N2") + " in cash at the terminal counter and show this reference:\n" +
+                         res.Reference);
+            }
             else
             {
-                string ticketNo = Data.Pay(conn, res.ReservationId, cboMethod.Text);
-                Audit.Log("Payment approved, ticket " + ticketNo + " issued (online)");
-                using var t = new TicketForm(ticketNo);
-                t.ShowDialog(FindForm());
+                string? ticketNo = CheckoutForm.Run(FindForm(), res.ReservationId, method);
+                if (ticketNo != null)
+                {
+                    using var t = new TicketForm(ticketNo);
+                    t.ShowDialog(FindForm());
+                }
+                else
+                {
+                    Msg.Info("The payment was not completed. Your seat stays held for a few minutes, " +
+                             "and you can finish paying from My Bookings.");
+                }
             }
             LoadTrips(tripId);
         }

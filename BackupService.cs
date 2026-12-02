@@ -21,6 +21,9 @@ public static class BackupService
         "reservation", "seat", "payment", "ticket", "audit_log"
     };
 
+    // SeatInPay tables are saved too, but an older backup without them is still accepted on restore.
+    private static readonly string[] GatewayTables = { "gw_wallet", "gw_transaction" };
+
     public static string SafetyFolder => Path.Combine(AppContext.BaseDirectory, "Backups");
 
     // ------------------------------------------------------------ backup
@@ -37,7 +40,7 @@ public static class BackupService
                 w.WriteLine("SET FOREIGN_KEY_CHECKS=0;");
                 w.WriteLine("SET NAMES utf8mb4;");
 
-                foreach (string table in Tables)
+                foreach (string table in Tables.Concat(GatewayTables))
                 {
                     string createSql;
                     using (var c = new MySqlCommand("SHOW CREATE TABLE `" + table + "`", conn))
@@ -149,15 +152,27 @@ public static class BackupService
 
     private static void RunScript(string path)
     {
-        // Drop comment lines; every statement is on its own line (values are escaped).
-        var lines = File.ReadAllLines(path, Encoding.UTF8)
-            .Where(l => !l.TrimStart().StartsWith("--"));
-        string sql = string.Join("\n", lines);
+        // Runs the backup one statement at a time. Every INSERT is a single line ending in ";" (values are
+        // escaped, so they never contain a real line break) and CREATE TABLE ends on its own ");" line.
+        using var conn = Db.Open();
+        var sb = new StringBuilder();
+        foreach (string raw in File.ReadLines(path, Encoding.UTF8))
+        {
+            string line = raw.TrimEnd();
+            if (sb.Length == 0 && (line.Length == 0 || line.TrimStart().StartsWith("--"))) continue;
 
-            using var conn = Db.Open();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = sql;
-            cmd.CommandTimeout = 0;   // restores can take a while
+            sb.AppendLine(line);
+            if (line.EndsWith(";"))
+            {
+                using var cmd = new MySqlCommand(sb.ToString(), conn);
+                cmd.ExecuteNonQuery();
+                sb.Clear();
+            }
+        }
+        if (sb.Length > 0)
+        {
+            using var cmd = new MySqlCommand(sb.ToString(), conn);
             cmd.ExecuteNonQuery();
+        }
     }
 }

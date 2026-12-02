@@ -81,8 +81,11 @@ public static class DbSetup
             reservation_id INT NOT NULL,
             amount DECIMAL(10,2) NOT NULL,
             method VARCHAR(30) NOT NULL,
-            status VARCHAR(15) NOT NULL DEFAULT 'Approved',
-            paid_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            status VARCHAR(15) NOT NULL DEFAULT 'Pending',
+            paid_at DATETIME NULL,
+            gateway_ref VARCHAR(100) NULL,
+            checkout_url VARCHAR(600) NULL,
+            UNIQUE KEY uq_payment_reservation (reservation_id),
             CONSTRAINT fk_pay_res FOREIGN KEY (reservation_id) REFERENCES reservation(reservation_id)
           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
@@ -91,6 +94,38 @@ public static class DbSetup
             payment_id INT NOT NULL,
             issued_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             CONSTRAINT fk_ticket_pay FOREIGN KEY (payment_id) REFERENCES payment(payment_id)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+        // SeatInPay (simulated gateway): wallets and the transaction ledger. No foreign keys on purpose,
+        // so a database restore can never be blocked by them.
+        @"CREATE TABLE IF NOT EXISTS gw_wallet (
+            wallet_id INT AUTO_INCREMENT PRIMARY KEY,
+            provider VARCHAR(20) NOT NULL,
+            mobile_no VARCHAR(20) NOT NULL,
+            owner_name VARCHAR(100) NOT NULL,
+            pin_hash VARCHAR(100) NOT NULL,
+            balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+            UNIQUE KEY uq_gw_wallet (provider, mobile_no)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+        @"CREATE TABLE IF NOT EXISTS gw_transaction (
+            txn_id INT AUTO_INCREMENT PRIMARY KEY,
+            txn_ref VARCHAR(40) NOT NULL UNIQUE,
+            reservation_id INT NOT NULL,
+            provider VARCHAR(20) NOT NULL,
+            wallet_id INT NULL,
+            amount DECIMAL(10,2) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'Created',
+            otp_hash VARCHAR(100) NULL,
+            otp_expires DATETIME NULL,
+            otp_sent_at DATETIME NULL,
+            otp_attempts INT NOT NULL DEFAULT 0,
+            pin_attempts INT NOT NULL DEFAULT 0,
+            failure_reason VARCHAR(120) NULL,
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL,
+            completed_at DATETIME NULL,
+            KEY ix_gw_txn_res (reservation_id)
           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
         @"CREATE TABLE IF NOT EXISTS audit_log (
@@ -123,7 +158,9 @@ public static class DbSetup
             }
 
             MakePassengerUserNullable(conn);
+            MigratePayment(conn);
             SeedAdmin(conn);
+            SeedWallets(conn);
             SeedSampleData(conn);
             return null;
         }
@@ -135,6 +172,46 @@ public static class DbSetup
                    "3. If you created tables by hand earlier with a different structure, " +
                    "drop the 'seatin' database in phpMyAdmin and start the app again.";
         }
+    }
+
+    private static string? ColumnInfo(MySqlConnection conn, string table, string column, string field)
+    {
+        using var c = Data.Cmd(conn, null,
+            "SELECT " + field + " FROM information_schema.COLUMNS " +
+            "WHERE TABLE_SCHEMA = @d AND TABLE_NAME = @t AND COLUMN_NAME = @c",
+            ("d", Db.DatabaseName), ("t", table), ("c", column));
+        return Convert.ToString(c.ExecuteScalar());
+    }
+
+    /// <summary>
+    /// Brings an existing payment table up to date for real online payments (safe to run every start):
+    /// gateway columns, paid_at may be empty while pending, and MariBank allowed as a method.
+    /// </summary>
+    private static void MigratePayment(MySqlConnection conn)
+    {
+        if (ColumnInfo(conn, "payment", "gateway_ref", "COLUMN_NAME") == null)
+            Exec(conn, "ALTER TABLE payment ADD COLUMN gateway_ref VARCHAR(100) NULL");
+        if (ColumnInfo(conn, "payment", "checkout_url", "COLUMN_NAME") == null)
+            Exec(conn, "ALTER TABLE payment ADD COLUMN checkout_url VARCHAR(600) NULL");
+
+        if (ColumnInfo(conn, "payment", "paid_at", "IS_NULLABLE") == "NO")
+            Exec(conn, "ALTER TABLE payment MODIFY paid_at DATETIME NULL");
+
+        string? type = ColumnInfo(conn, "payment", "method", "COLUMN_TYPE");
+        if (type != null && type.StartsWith("enum(", StringComparison.OrdinalIgnoreCase) && !type.Contains("'MariBank'"))
+        {
+            var values = System.Text.RegularExpressions.Regex.Matches(type, "'([^']*)'")
+                .Select(m => m.Groups[1].Value).ToList();
+            values.Add("MariBank");
+            string list = string.Join(",", values.Select(v => "'" + v.Replace("'", "''") + "'"));
+            Exec(conn, "ALTER TABLE payment MODIFY COLUMN method ENUM(" + list + ") NOT NULL");
+        }
+    }
+
+    private static void Exec(MySqlConnection conn, string sql)
+    {
+        using var c = new MySqlCommand(sql, conn);
+        c.ExecuteNonQuery();
     }
 
     // Walk-in passengers have no user account, so passenger.user_id must allow NULL.
@@ -154,6 +231,29 @@ public static class DbSetup
             }
         }
         catch (Exception) { }
+    }
+
+    /// <summary>Demo wallets for SeatInPay (only when the wallet table is empty).</summary>
+    private static void SeedWallets(MySqlConnection conn)
+    {
+        using (var chk = new MySqlCommand("SELECT COUNT(*) FROM gw_wallet", conn))
+            if (Convert.ToInt32(chk.ExecuteScalar()) > 0) return;
+
+        var wallets = new (string Provider, string Mobile, string Owner, string Pin, decimal Balance)[]
+        {
+            ("GCash",    "09171234567", "Juan Dela Cruz", "1234",   10000m),
+            ("GCash",    "09181112222", "Maria Santos",   "4321",   150m),
+            ("MariBank", "09191234567", "Juan Dela Cruz", "123456", 10000m),
+            ("MariBank", "09201112222", "Maria Santos",   "654321", 100m)
+        };
+        foreach (var w in wallets)
+        {
+            using var ins = Data.Cmd(conn, null,
+                "INSERT IGNORE INTO gw_wallet (provider, mobile_no, owner_name, pin_hash, balance) VALUES (@p, @m, @o, @h, @b)",
+                ("p", w.Provider), ("m", w.Mobile), ("o", w.Owner),
+                ("h", BCrypt.Net.BCrypt.HashPassword(w.Pin)), ("b", w.Balance));
+            ins.ExecuteNonQuery();
+        }
     }
 
     private static void SeedAdmin(MySqlConnection conn)
