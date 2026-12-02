@@ -275,22 +275,26 @@ public static class Data
         {
             string status = "";
             int? owner = null;
+            DateTime departure = DateTime.MinValue;
             using (var q = Cmd(conn, tx,
-                "SELECT status, user_id FROM reservation WHERE reservation_id = @r FOR UPDATE",
+                @"SELECT rv.status, rv.user_id, t.departure FROM reservation rv
+                  JOIN trip t ON t.trip_id = rv.trip_id
+                  WHERE rv.reservation_id = @r FOR UPDATE",
                 ("r", reservationId)))
             using (var rd = q.ExecuteReader())
             {
                 if (!rd.Read()) throw new UserException("Reservation not found.");
                 status = rd.GetString(0);
                 owner = rd.IsDBNull(1) ? null : Convert.ToInt32(rd.GetValue(1));
+                departure = rd.GetDateTime(2);
             }
 
             if (!Session.IsAdmin && owner != Session.UserId)
                 throw new UnauthorizedAccessException();
             if (status != "Pending" && status != "Paid")
-                throw new UserException("Only pending or paid reservations can be cancelled.");
-            if (!Session.IsAdmin && status != "Pending")
-                throw new UserException("Paid tickets can only be cancelled and refunded at the terminal counter.");
+                throw new UserException("Only pending or paid bookings can be cancelled.");
+            if (!Session.IsAdmin && departure <= DateTime.Now)
+                throw new UserException("This trip has already departed, so the booking can no longer be cancelled.");
 
             foreach (string sql in new[]
             {
@@ -303,6 +307,86 @@ public static class Data
                 c.ExecuteNonQuery();
             }
 
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>Row letters like the bus mockup: seat 1 = 1A, seat 6 = 2B (four seats per row).</summary>
+    public static string SeatLabel(int seatNo) =>
+        (((seatNo - 1) / 4) + 1) + "ABCD"[(seatNo - 1) % 4].ToString();
+
+    /// <summary>The same label as SQL, for grids and reports (the seat table must be aliased as s).</summary>
+    public const string SeatSql =
+        "CONCAT(((s.seat_no - 1) DIV 4) + 1, ELT(((s.seat_no - 1) MOD 4) + 1, 'A', 'B', 'C', 'D'))";
+
+    /// <summary>Moves a Pending or Paid booking to another free seat on the same trip.</summary>
+    public static void ChangeSeat(MySqlConnection conn, int reservationId, int newSeatId)
+    {
+        Session.RequireLogin();
+        ReleaseExpired(conn);
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            string status = "";
+            int? owner = null;
+            int tripId = 0;
+            DateTime departure = DateTime.MinValue;
+            string tripStatus = "";
+            using (var q = Cmd(conn, tx,
+                @"SELECT rv.status, rv.user_id, rv.trip_id, t.departure, t.status
+                  FROM reservation rv JOIN trip t ON t.trip_id = rv.trip_id
+                  WHERE rv.reservation_id = @r FOR UPDATE", ("r", reservationId)))
+            using (var rd = q.ExecuteReader())
+            {
+                if (!rd.Read()) throw new UserException("Booking not found.");
+                status = rd.GetString(0);
+                owner = rd.IsDBNull(1) ? null : Convert.ToInt32(rd.GetValue(1));
+                tripId = Convert.ToInt32(rd.GetValue(2));
+                departure = rd.GetDateTime(3);
+                tripStatus = rd.GetString(4);
+            }
+
+            if (!Session.IsAdmin && owner != Session.UserId) throw new UnauthorizedAccessException();
+            if (status != "Pending" && status != "Paid")
+                throw new UserException("Only pending or paid bookings can change seats.");
+            if (tripStatus != "Scheduled" || departure <= DateTime.Now)
+                throw new UserException("This trip has already departed, so the seat can no longer be changed.");
+
+            int oldSeatId = 0;
+            string oldStatus = "";
+            DateTime? oldExpiry = null;
+            using (var cur = Cmd(conn, tx,
+                "SELECT seat_id, status, lock_expiry FROM seat WHERE reservation_id = @r FOR UPDATE",
+                ("r", reservationId)))
+            using (var rd = cur.ExecuteReader())
+            {
+                if (!rd.Read()) throw new UserException("This booking has no seat to change.");
+                oldSeatId = Convert.ToInt32(rd.GetValue(0));
+                oldStatus = rd.GetString(1);
+                oldExpiry = rd.IsDBNull(2) ? null : rd.GetDateTime(2);
+            }
+            if (oldSeatId == newSeatId) throw new UserException("That is already your seat.");
+
+            using (var claim = Cmd(conn, tx,
+                @"UPDATE seat SET status = @s, reservation_id = @r, lock_expiry = @e
+                  WHERE seat_id = @n AND trip_id = @t AND status = 'Available'",
+                ("s", oldStatus), ("r", reservationId), ("e", oldExpiry), ("n", newSeatId), ("t", tripId)))
+            {
+                if (claim.ExecuteNonQuery() != 1)
+                    throw new UserException("Sorry, that seat was just taken. Please pick another one.");
+            }
+
+            using (var free = Cmd(conn, tx,
+                "UPDATE seat SET status = 'Available', reservation_id = NULL, lock_expiry = NULL WHERE seat_id = @o",
+                ("o", oldSeatId)))
+            {
+                free.ExecuteNonQuery();
+            }
             tx.Commit();
         }
         catch

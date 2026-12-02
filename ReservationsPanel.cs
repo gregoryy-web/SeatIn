@@ -89,7 +89,7 @@ public class ReservationsPanel : UserControl, IRefreshable
                        rv.booking_type AS `Type`,
                        CONCAT(r.origin, ' to ', r.destination) AS `Route`,
                        t.departure AS `Departure`,
-                       s.seat_no AS `Seat`,
+                       " + Data.SeatSql + @" AS `Seat`,
                        rv.total_fare AS `Fare (PHP)`,
                        rv.status AS `Status`,
                        rv.created_at AS `Booked On`
@@ -151,7 +151,7 @@ public class ReservationsPanel : UserControl, IRefreshable
             new[] { new Field("trip", "Select trip", FieldKind.Combo, "", trips) }, null, "Continue");
         if (v == null) return;
 
-        using var f = new BookingForm(Data.IdOf(v["trip"]), true);
+        using var f = new WalkInForm(Data.IdOf(v["trip"]));
         f.ShowDialog(FindForm());
         RefreshData();
     });

@@ -7,6 +7,14 @@
    - If you already created `seatin` tables by hand with a different structure, drop the `seatin` database in phpMyAdmin first.
 4. Log in as **admin / Admin@123** (change it after the demo) or click **Sign Up** to create a passenger.
 
+## How the app flows
+- **Landing page** (guests only): browse live trips, Login, Sign Up. No images are used any more.
+- **After login** the landing page hides and a dedicated window opens (closing it logs out):
+  - Passenger Portal: *Book a Trip* (trips + bus seat map + payment) and *My Bookings* (search, pay, view/print ticket, change seat, cancel).
+  - Admin Console: sidebar with Dashboard, Trips, Bookings, Routes and Vehicles, Reports, Backup and Restore, Audit Log.
+- Seats are labelled like the mockup (1A, 1B, 1C, 1D, 2A ...). Booking statuses: Pending = reserved/unpaid, Paid = confirmed, Cancelled, Expired.
+- Delete `ImagePanel.cs`, `MyBookingsForm.cs` and `BookingForm.cs` from your folder if they are still there (replaced by `SeatPicker.cs`, `MyBookingsPanel.cs`, `WalkInForm.cs`).
+
 ## Rubric map
 | # | Criteria | Where |
 |---|----------|-------|

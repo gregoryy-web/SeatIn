@@ -50,7 +50,7 @@ public static class ReportService
         }
 
         DataTable table = Data.Table(conn,
-            @"SELECT s.seat_no AS `Seat`,
+            @"SELECT " + Data.SeatSql + @" AS `Seat`,
                      p.full_name AS `Passenger`,
                      p.contact_no AS `Contact`,
                      p.discount_type AS `Fare Type`,
@@ -122,7 +122,7 @@ public static class ReportService
                      p.discount_type AS `Fare Type`,
                      CONCAT(r.origin, ' to ', r.destination) AS `Route`,
                      t.departure AS `Departure`,
-                     s.seat_no AS `Seat`,
+                     " + Data.SeatSql + @" AS `Seat`,
                      rv.booking_type AS `Type`
               FROM reservation rv
               JOIN passenger p ON p.passenger_id = rv.passenger_id
@@ -173,7 +173,7 @@ public static class ReportService
         Add("Route", rd.GetString(5) + " to " + rd.GetString(6));
         Add("Departure", rd.GetDateTime(7).ToString("MMM dd, yyyy hh:mm tt"));
         Add("Vehicle", rd.GetString(9) + " " + rd.GetString(8));
-        Add("Seat", rd.IsDBNull(10) ? "-" : Convert.ToString(rd.GetValue(10)) ?? "-");
+        Add("Seat", rd.IsDBNull(10) ? "-" : Data.SeatLabel(Convert.ToInt32(rd.GetValue(10))));
         Add("Fare Paid", "PHP " + rd.GetDecimal(11).ToString("N2"));
         Add("Payment Method", rd.GetString(12));
         return t;

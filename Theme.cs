@@ -62,6 +62,11 @@ public static class Theme
     public static readonly Color Text = Color.FromArgb(33, 33, 33);
     public static readonly Color Muted = Color.FromArgb(105, 105, 105);
 
+    // Seat map colours (same meaning as the design mockup: free / selected / busy)
+    public static readonly Color SeatFree = Color.FromArgb(26, 168, 120);
+    public static readonly Color SeatHold = Color.FromArgb(255, 205, 110);
+    public static readonly Color SeatBusy = Color.FromArgb(160, 168, 184);
+
     public static Font Ui(float size = 10, bool bold = false) =>
         new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
 

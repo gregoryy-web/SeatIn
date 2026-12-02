@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using MySqlConnector;
 
-
 namespace SeatIn;
 
 /// <summary>
@@ -155,10 +154,10 @@ public static class BackupService
             .Where(l => !l.TrimStart().StartsWith("--"));
         string sql = string.Join("\n", lines);
 
-        using var conn = Db.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = sql;
-        cmd.CommandTimeout = 0;   // restores can take a while
-        cmd.ExecuteNonQuery();
+            using var conn = Db.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.CommandTimeout = 0;   // restores can take a while
+            cmd.ExecuteNonQuery();
     }
 }

@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\xampp\\htdocs\\github\\SeatIn\\SeatIn.csproj": {}
+    "C:\\xampp\\htdocs\\SeatIn\\SeatIn.csproj": {}
   },
   "projects": {
-    "C:\\xampp\\htdocs\\github\\SeatIn\\SeatIn.csproj": {
+    "C:\\xampp\\htdocs\\SeatIn\\SeatIn.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\xampp\\htdocs\\github\\SeatIn\\SeatIn.csproj",
+        "projectUniqueName": "C:\\xampp\\htdocs\\SeatIn\\SeatIn.csproj",
         "projectName": "SeatIn",
-        "projectPath": "C:\\xampp\\htdocs\\github\\SeatIn\\SeatIn.csproj",
+        "projectPath": "C:\\xampp\\htdocs\\SeatIn\\SeatIn.csproj",
         "packagesPath": "C:\\Users\\Administrator\\.nuget\\packages\\",
-        "outputPath": "C:\\xampp\\htdocs\\github\\SeatIn\\obj\\",
+        "outputPath": "C:\\xampp\\htdocs\\SeatIn\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Administrator\\AppData\\Roaming\\NuGet\\NuGet.Config"
