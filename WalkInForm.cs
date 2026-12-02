@@ -82,7 +82,7 @@ public class WalkInForm : Form
         lblFare.AutoSize = true;
         lblFare.Location = new Point(x, y + 28);
         y += 76;
-        lblError.ForeColor = Theme.Primary;
+        lblError.ForeColor = Theme.Danger;
         lblError.AutoSize = false;
         lblError.Bounds = new Rectangle(x, y, 380, 40);
         y += 44;

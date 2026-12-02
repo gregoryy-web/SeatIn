@@ -68,12 +68,12 @@ public class SeatPicker : Panel
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = RoundRect(new Rectangle(1, 1, body.Width - 3, body.Height - 3), 26);
-        using var pen = new Pen(Color.FromArgb(205, 195, 197), 2);
-        using var fill = new SolidBrush(Color.FromArgb(250, 247, 247));
+        using var pen = new Pen(Color.FromArgb(200, 210, 228), 2);
+        using var fill = new SolidBrush(Color.FromArgb(247, 249, 253));
         g.FillPath(fill, path);
         g.DrawPath(pen, path);
 
-        using var chip = new SolidBrush(Color.FromArgb(235, 226, 228));
+        using var chip = new SolidBrush(Color.FromArgb(226, 232, 245));
         g.FillRectangle(chip, Pad, 16, 84, 30);
         using var f = Theme.Ui(8.5f, true);
         using var tb = new SolidBrush(Theme.Muted);

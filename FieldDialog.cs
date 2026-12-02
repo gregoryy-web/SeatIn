@@ -44,7 +44,7 @@ public class FieldDialog : Form
             y += 62;
         }
 
-        lblError.ForeColor = Theme.Primary;
+        lblError.ForeColor = Theme.Danger;
         lblError.AutoSize = false;
         lblError.SetBounds(24, y - 4, 352, 36);
         Controls.Add(lblError);

@@ -53,14 +53,21 @@ public static class Safe
 
 public static class Theme
 {
-    // Red palette
-    public static readonly Color Primary = Color.FromArgb(200, 16, 46);
-    public static readonly Color PrimaryDark = Color.FromArgb(139, 14, 28);
-    public static readonly Color Deep = Color.FromArgb(70, 8, 16);
-    public static readonly Color Tint = Color.FromArgb(253, 236, 238);
-    public static readonly Color Surface = Color.FromArgb(247, 244, 244);
-    public static readonly Color Text = Color.FromArgb(33, 33, 33);
-    public static readonly Color Muted = Color.FromArgb(105, 105, 105);
+    // Calm navy + blue palette (matches the design mockup)
+    public static readonly Color Primary = Color.FromArgb(37, 99, 235);
+    public static readonly Color PrimaryDark = Color.FromArgb(29, 78, 216);
+    public static readonly Color Deep = Color.FromArgb(16, 24, 48);
+    public static readonly Color Tint = Color.FromArgb(232, 240, 254);
+    public static readonly Color Surface = Color.FromArgb(243, 246, 251);
+    public static readonly Color Text = Color.FromArgb(30, 41, 59);
+    public static readonly Color Muted = Color.FromArgb(100, 116, 139);
+    public static readonly Color Border = Color.FromArgb(222, 229, 240);
+    public static readonly Color Danger = Color.FromArgb(200, 40, 50);   // error messages only
+
+    // Text and hover colours used on the dark navy sidebar / banners
+    public static readonly Color OnDark = Color.FromArgb(214, 225, 248);
+    public static readonly Color OnDarkMuted = Color.FromArgb(150, 166, 206);
+    public static readonly Color SidebarHover = Color.FromArgb(36, 48, 88);
 
     // Seat map colours (same meaning as the design mockup: free / selected / busy)
     public static readonly Color SeatFree = Color.FromArgb(26, 168, 120);
@@ -91,10 +98,10 @@ public static class Theme
             {
                 // Clearly grey so nobody mistakes a disabled button for an active one.
                 b.Cursor = Cursors.No;
-                b.BackColor = Color.FromArgb(235, 231, 232);
-                b.ForeColor = Color.FromArgb(150, 145, 146);
-                b.FlatAppearance.BorderColor = Color.FromArgb(215, 208, 210);
-                b.FlatAppearance.MouseOverBackColor = Color.FromArgb(235, 231, 232);
+                b.BackColor = Color.FromArgb(233, 237, 244);
+                b.ForeColor = Color.FromArgb(148, 160, 180);
+                b.FlatAppearance.BorderColor = Color.FromArgb(214, 221, 234);
+                b.FlatAppearance.MouseOverBackColor = Color.FromArgb(233, 237, 244);
             }
         }
         b.EnabledChanged += (_, _) => Apply();
@@ -154,7 +161,7 @@ public static class Theme
         g.RowHeadersVisible = false;
         g.BackgroundColor = Color.White;
         g.BorderStyle = BorderStyle.FixedSingle;
-        g.GridColor = Color.FromArgb(232, 222, 222);
+        g.GridColor = Color.FromArgb(226, 232, 242);
         g.EnableHeadersVisualStyles = false;
         g.ColumnHeadersDefaultCellStyle.BackColor = Primary;
         g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
@@ -165,7 +172,7 @@ public static class Theme
         g.RowTemplate.Height = 30;
         g.DefaultCellStyle.SelectionBackColor = PrimaryDark;
         g.DefaultCellStyle.SelectionForeColor = Color.White;
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(252, 246, 246);
+        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(246, 249, 254);
     }
 
     /// <summary>Hides id columns and applies date and money formats after binding.</summary>

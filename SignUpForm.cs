@@ -68,7 +68,7 @@ public class SignUpForm : Form
         };
         Controls.Add(chkShow);
 
-        lblError.ForeColor = Theme.Primary;
+        lblError.ForeColor = Theme.Danger;
         lblError.AutoSize = false;
         lblError.SetBounds(32, y + 22, 336, 36);
         Controls.Add(lblError);

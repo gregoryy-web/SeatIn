@@ -134,8 +134,8 @@ public class ReportDocument : PrintDocument
             }
             y += rowH;
 
-            using var tint = new SolidBrush(Color.FromArgb(252, 244, 245));
-            using var linePen = new Pen(Color.FromArgb(225, 210, 212));
+            using var tint = new SolidBrush(Color.FromArgb(243, 247, 254));
+            using var linePen = new Pen(Color.FromArgb(218, 226, 240));
             bool drewAny = false;
 
             while (nextRow < Table.Rows.Count && (!drewAny || y + rowH <= bottomLimit))

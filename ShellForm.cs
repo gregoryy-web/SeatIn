@@ -15,7 +15,7 @@ public abstract class ShellForm : Form
         public Control? View;
     }
 
-    private static readonly Color Hover = Color.FromArgb(110, 14, 28);
+    private static readonly Color Hover = Theme.SidebarHover;
 
     private readonly Panel sidebar = new() { Dock = DockStyle.Left, Width = 240, BackColor = Theme.Deep };
     private readonly FlowLayoutPanel nav = new()
@@ -73,13 +73,13 @@ public abstract class ShellForm : Form
         {
             Text = portalName,
             Font = Theme.Ui(9),
-            ForeColor = Color.FromArgb(240, 190, 196),
+            ForeColor = Theme.OnDarkMuted,
             AutoSize = true,
             Location = new Point(23, 58)
         });
         brand.Paint += (_, e) =>
         {
-            using var pen = new Pen(Color.FromArgb(120, 40, 50));
+            using var pen = new Pen(Color.FromArgb(45, 58, 100));
             e.Graphics.DrawLine(pen, 16, brand.Height - 1, brand.Width - 16, brand.Height - 1);
         };
 
@@ -96,7 +96,7 @@ public abstract class ShellForm : Form
         bottom.Controls.Add(new Label
         {
             Text = Session.Role,
-            ForeColor = Color.FromArgb(240, 190, 196),
+            ForeColor = Theme.OnDarkMuted,
             AutoSize = true,
             Location = new Point(20, 38)
         });
@@ -122,7 +122,7 @@ public abstract class ShellForm : Form
         header.Controls.Add(lblTitle);
         header.Controls.Add(lblSub);
 
-        var border = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(228, 216, 218), Padding = new Padding(1) };
+        var border = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Border, Padding = new Padding(1) };
         border.Controls.Add(cardInner);
 
         host.Controls.Add(border);
@@ -139,7 +139,7 @@ public abstract class ShellForm : Form
             Margin = new Padding(0, 0, 0, 4),
             FlatStyle = FlatStyle.Flat,
             TextAlign = ContentAlignment.MiddleLeft,
-            ForeColor = Color.FromArgb(248, 228, 231),
+            ForeColor = Theme.OnDark,
             BackColor = Theme.Deep,
             Font = Theme.Ui(10.5f, true),
             Cursor = Cursors.Hand,

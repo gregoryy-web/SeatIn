@@ -112,7 +112,7 @@ public class BookTripPanel : UserControl, IRefreshable
         lblFare.Font = Theme.Ui(10, true);
         lblTotal.Font = Theme.Ui(18, true);
         lblTotal.ForeColor = Theme.Primary;
-        lblError.ForeColor = Theme.Primary;
+        lblError.ForeColor = Theme.Danger;
         lblError.Dock = DockStyle.Top;
         lblError.Height = 28;
 

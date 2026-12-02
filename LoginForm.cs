@@ -41,7 +41,7 @@ public class LoginForm : Form
         chkShow.Location = new Point(32, 220);
         chkShow.CheckedChanged += (_, _) => txtPass.UseSystemPasswordChar = !chkShow.Checked;
 
-        lblError.ForeColor = Theme.Primary;
+        lblError.ForeColor = Theme.Danger;
         lblError.AutoSize = false;
         lblError.SetBounds(32, 250, 316, 40);
 
@@ -77,7 +77,7 @@ public class LoginForm : Form
 
     private void DoLogin()
     {
-        lblError.ForeColor = Theme.Primary;
+        lblError.ForeColor = Theme.Danger;
         lblError.Text = "";
 
         if (DateTime.Now < lockedUntil)

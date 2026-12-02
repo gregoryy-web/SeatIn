@@ -82,7 +82,7 @@ public class LandingForm : Form
 
     private Control BuildHero()
     {
-        var hero = new Panel { Dock = DockStyle.Top, Height = 128, BackColor = Theme.PrimaryDark };
+        var hero = new Panel { Dock = DockStyle.Top, Height = 128, BackColor = Theme.Deep };
         hero.Controls.Add(new Label
         {
             Text = "Reserve your seat. Ride with ease.",
@@ -95,7 +95,7 @@ public class LandingForm : Form
         {
             Text = "Check live schedules below. Log in to pick your seat and get your digital ticket.",
             Font = Theme.Ui(11),
-            ForeColor = Color.FromArgb(250, 220, 224),
+            ForeColor = Theme.OnDark,
             AutoSize = true,
             Location = new Point(35, 76)
         });
@@ -109,7 +109,7 @@ public class LandingForm : Form
         {
             Text = "\u00A9 2026 SeatIn  |  Group 6  |  A seat is held " + Data.LockMinutes +
                    " minutes while you pay. Student, Senior and PWD fares get 20% off.",
-            ForeColor = Color.FromArgb(240, 200, 205),
+            ForeColor = Theme.OnDarkMuted,
             Font = Theme.Ui(9),
             AutoSize = true,
             Location = new Point(32, 11)
