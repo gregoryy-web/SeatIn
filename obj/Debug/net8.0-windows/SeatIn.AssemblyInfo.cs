@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SeatIn")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2b9ffd390ac6185279e6a659fd2c79d99c8db272")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+eb31e83f92de195a42ba4e91d466375a12d91b3a")]
 [assembly: System.Reflection.AssemblyProductAttribute("SeatIn")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SeatIn")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
