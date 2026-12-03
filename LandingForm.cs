@@ -225,7 +225,6 @@ public class LandingForm : Form
         }
     }
 
-    // ------------------------------------------------------------ actions
     private void OnLoginClick()
     {
         using var f = new LoginForm();
