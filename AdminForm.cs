@@ -1,6 +1,5 @@
 namespace SeatIn;
 
-/// <summary>Admin console: one sidebar entry per back-office function.</summary>
 public class AdminForm : ShellForm
 {
     public AdminForm() : base("Admin Console")
