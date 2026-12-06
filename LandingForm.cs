@@ -24,6 +24,7 @@ public class LandingForm : Form
     private readonly DataGridView grid = new() { Dock = DockStyle.Fill };
     private readonly Label lblStatus = new() { Dock = DockStyle.Bottom, Height = 28, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
     private readonly System.Windows.Forms.Timer releaseTimer = new() { Interval = 60000 };
+    private bool loadingFilters;   // true while the From/To lists are being filled, so no search fires
 
     public LandingForm()
     {
@@ -44,7 +45,19 @@ public class LandingForm : Form
         Controls.Add(banner);
         Controls.Add(BuildNav());
 
-        chkAnyDate.CheckedChanged += (_, _) => dtpDate.Enabled = !chkAnyDate.Checked;
+        chkAnyDate.CheckedChanged += (_, _) =>
+        {
+            dtpDate.Enabled = !chkAnyDate.Checked;
+            if (!loadingFilters) SearchTrips();
+        };
+        dtpDate.ValueChanged += (_, _) => { if (!loadingFilters && !chkAnyDate.Checked) SearchTrips(); };
+        cboOrigin.SelectedIndexChanged += (_, _) =>
+        {
+            if (loadingFilters) return;
+            LoadDestinations();      // only show destinations that really have a route from this origin
+            SearchTrips();
+        };
+        cboDestination.SelectedIndexChanged += (_, _) => { if (!loadingFilters) SearchTrips(); };
         Resize += (_, _) => FitBanner();
 
         Load += (_, _) =>
@@ -249,7 +262,8 @@ public class LandingForm : Form
         Theme.StyleGrid(grid);
         grid.ColumnHeadersDefaultCellStyle.BackColor = Navy;
         grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Navy;
-        grid.DefaultCellStyle.SelectionBackColor = Red;
+        grid.DefaultCellStyle.SelectionBackColor = Color.White;
+        grid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(30, 30, 30);
 
         main.Controls.Add(grid);
         main.Controls.Add(lblStatus);
@@ -262,18 +276,43 @@ public class LandingForm : Form
     {
         try
         {
+            loadingFilters = true;
             using var conn = Db.Open();
             FillCombo(conn, cboOrigin, "SELECT DISTINCT origin FROM route ORDER BY origin");
             FillCombo(conn, cboDestination, "SELECT DISTINCT destination FROM route ORDER BY destination");
+            loadingFilters = false;
         }
         catch (Exception)
         {
+            loadingFilters = false;
             lblStatus.Text = "Cannot connect to the database. Start MySQL in XAMPP and check Db.cs.";
             foreach (var c in new[] { cboOrigin, cboDestination })
             {
                 if (c.Items.Count == 0) { c.Items.Add("Any"); c.SelectedIndex = 0; }
             }
         }
+    }
+
+    /// <summary>Refills "To" with the destinations that have a route from the chosen origin.</summary>
+    private void LoadDestinations()
+    {
+        string previous = cboDestination.Text;
+        try
+        {
+            loadingFilters = true;
+            using var conn = Db.Open();
+            cboDestination.Items.Clear();
+            cboDestination.Items.Add("Any");
+            using var cmd = cboOrigin.SelectedIndex > 0
+                ? Data.Cmd(conn, null, "SELECT DISTINCT destination FROM route WHERE origin = @o ORDER BY destination", ("o", cboOrigin.Text))
+                : Data.Cmd(conn, null, "SELECT DISTINCT destination FROM route ORDER BY destination");
+            using (var rd = cmd.ExecuteReader())
+                while (rd.Read()) cboDestination.Items.Add(rd.GetString(0));
+            int i = cboDestination.Items.IndexOf(previous);
+            cboDestination.SelectedIndex = i > 0 ? i : 0;
+        }
+        catch (Exception) { if (cboDestination.Items.Count == 0) cboDestination.Items.Add("Any"); cboDestination.SelectedIndex = 0; }
+        finally { loadingFilters = false; }
     }
 
     private static void FillCombo(MySqlConnection conn, ComboBox cbo, string sql)
@@ -305,7 +344,7 @@ public class LandingForm : Form
             using var conn = Db.Open();
             var ps = new List<(string, object?)>
             {
-                ("dateFrom", chkAnyDate.Checked ? DateTime.Now : dtpDate.Value.Date)
+                ("dateFrom", chkAnyDate.Checked || dtpDate.Value.Date <= DateTime.Today ? DateTime.Now : dtpDate.Value.Date)
             };
             if (!chkAnyDate.Checked)
             {
@@ -327,6 +366,8 @@ public class LandingForm : Form
             DataTable table = Data.Table(conn, sql.ToString(), ps.ToArray());
             grid.DataSource = table;
             Theme.FinishGrid(grid, "trip_id");
+            grid.ClearSelection();
+            grid.CurrentCell = null;
             lblStatus.Text = table.Rows.Count == 0
                 ? "No trips found for your search."
                 : table.Rows.Count + " trip(s) found. Click a column header to sort, or tap BOOK NOW in the banner to log in.";
