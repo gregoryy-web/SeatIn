@@ -8,8 +8,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- The Crystal Reports viewer is its own .NET Framework project: keep its files out of this build. -->
   <ItemGroup>
-    <PackageReference Include="MySqlConnector" Version="2.3.7" />
+    <Compile Remove="SeatIn.Reports\**" />
+    <EmbeddedResource Remove="SeatIn.Reports\**" />
+    <None Remove="SeatIn.Reports\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="2.4.0" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
   </ItemGroup>
 

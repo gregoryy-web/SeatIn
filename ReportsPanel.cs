@@ -53,7 +53,7 @@ public class ReportsPanel : UserControl, IRefreshable
 
         Controls.Add(new Label
         {
-            Text = "In the preview window use the printer button and choose \"Microsoft Print to PDF\" to save a PDF copy.",
+            Text = "In the report window use the Export button (PDF, Word, Excel) or the Print button.",
             ForeColor = Theme.Muted,
             AutoSize = true,
             Location = new Point(30, 340)
@@ -92,20 +92,32 @@ public class ReportsPanel : UserControl, IRefreshable
     private void Generate() => Safe.Run(() =>
     {
         Session.RequireAdmin();
-        ReportDocument doc;
+        string kind;
+        int tripId = 0;
         if (cboReport.SelectedIndex == 0)
         {
             if (cboTrip.SelectedIndex < 0) throw new UserException("Please select a trip.");
-            doc = ReportService.Manifest(Data.IdOf(cboTrip.Text));
+            tripId = Data.IdOf(cboTrip.Text);
+            kind = "manifest";
         }
         else
         {
             if (dtpFrom.Value.Date > dtpTo.Value.Date)
                 throw new UserException("The start date must not be after the end date.");
-            doc = cboReport.SelectedIndex == 1
-                ? ReportService.Sales(dtpFrom.Value, dtpTo.Value)
-                : ReportService.Passengers(dtpFrom.Value, dtpTo.Value);
+            kind = cboReport.SelectedIndex == 1 ? "sales" : "passengers";
         }
+
+        // Preferred: the Crystal Report viewer (SeatIn.Reports).
+        if (CrystalLauncher.Open(kind, tripId, dtpFrom.Value.Date, dtpTo.Value.Date, Session.Username))
+        {
+            Audit.Log("Generated Crystal report: " + kind);
+            return;
+        }
+
+        // Fallback while the viewer is not built: the built-in print preview.
+        ReportDocument doc = kind == "manifest" ? ReportService.Manifest(tripId)
+            : kind == "sales" ? ReportService.Sales(dtpFrom.Value, dtpTo.Value)
+            : ReportService.Passengers(dtpFrom.Value, dtpTo.Value);
         Audit.Log("Generated report: " + doc.Title);
         ReportService.Preview(FindForm(), doc);
     }, "The report could not be generated. Please try again.");
