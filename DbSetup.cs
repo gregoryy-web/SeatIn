@@ -17,7 +17,9 @@ public static class DbSetup
         @"CREATE TABLE IF NOT EXISTS passenger (
             passenger_id INT AUTO_INCREMENT PRIMARY KEY,
             user_id INT NULL,
-            full_name VARCHAR(100) NOT NULL,
+            first_name VARCHAR(100) NOT NULL,
+            middle_name VARCHAR(100) NULL,
+            last_name VARCHAR(100) NOT NULL,
             contact_no VARCHAR(20) NOT NULL,
             discount_type VARCHAR(20) NOT NULL DEFAULT 'Regular',
             CONSTRAINT fk_passenger_user FOREIGN KEY (user_id) REFERENCES users(user_id)
@@ -157,6 +159,7 @@ public static class DbSetup
                 cmd.ExecuteNonQuery();
             }
 
+            MigratePassengerName(conn);
             MakePassengerUserNullable(conn);
             MigratePayment(conn);
             SeedAdmin(conn);
@@ -206,6 +209,38 @@ public static class DbSetup
             string list = string.Join(",", values.Select(v => "'" + v.Replace("'", "''") + "'"));
             Exec(conn, "ALTER TABLE payment MODIFY COLUMN method ENUM(" + list + ") NOT NULL");
         }
+    }
+
+    /// <summary>
+    /// Passengers store first/middle/last name. full_name stays available as a read-only
+    /// generated column so existing queries keep working (safe to run every start).
+    /// </summary>
+    private static void MigratePassengerName(MySqlConnection conn)
+    {
+        bool hasFirst = ColumnInfo(conn, "passenger", "first_name", "COLUMN_NAME") != null;
+        bool hasFull = ColumnInfo(conn, "passenger", "full_name", "COLUMN_NAME") != null;
+        string extra = ColumnInfo(conn, "passenger", "full_name", "EXTRA") ?? "";
+
+        if (!hasFirst)
+        {
+            Exec(conn, "ALTER TABLE passenger ADD COLUMN first_name VARCHAR(100) NOT NULL DEFAULT '' AFTER user_id");
+            Exec(conn, "ALTER TABLE passenger ADD COLUMN middle_name VARCHAR(100) NULL AFTER first_name");
+            Exec(conn, "ALTER TABLE passenger ADD COLUMN last_name VARCHAR(100) NOT NULL DEFAULT '' AFTER middle_name");
+            if (hasFull && !extra.Contains("GENERATED", StringComparison.OrdinalIgnoreCase))
+                Exec(conn, @"UPDATE passenger SET
+                    first_name = TRIM(SUBSTRING_INDEX(full_name, ' ', 1)),
+                    last_name = TRIM(SUBSTRING(full_name, CHAR_LENGTH(SUBSTRING_INDEX(full_name, ' ', 1)) + 1))");
+        }
+
+        if (hasFull && !extra.Contains("GENERATED", StringComparison.OrdinalIgnoreCase))
+        {
+            Exec(conn, "ALTER TABLE passenger DROP COLUMN full_name");
+            hasFull = false;
+        }
+
+        if (!hasFull)
+            Exec(conn, "ALTER TABLE passenger ADD COLUMN full_name VARCHAR(310) " +
+                       "AS (TRIM(CONCAT_WS(' ', first_name, middle_name, last_name))) VIRTUAL");
     }
 
     private static void Exec(MySqlConnection conn, string sql)

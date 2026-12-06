@@ -158,8 +158,8 @@ public static class Data
             if (passengerId == null)
             {
                 using var ip = Cmd(conn, tx,
-                    "INSERT INTO passenger (user_id, full_name, contact_no, discount_type) VALUES (NULL, @n, @c, @d)",
-                    ("n", walkInName), ("c", walkInContact), ("d", passengerType));
+                    "INSERT INTO passenger (user_id, first_name, last_name, contact_no, discount_type) VALUES (NULL, @fn, @ln, @c, @d)",
+                    ("fn", SplitName(walkInName).First), ("ln", SplitName(walkInName).Last), ("c", walkInContact), ("d", passengerType));
                 ip.ExecuteNonQuery();
                 passengerId = (int)ip.LastInsertedId;
             }
@@ -420,6 +420,14 @@ public static class Data
         (((seatNo - 1) / 4) + 1) + "ABCD"[(seatNo - 1) % 4].ToString();
 
     /// <summary>The same label as SQL, for grids and reports (the seat table must be aliased as s).</summary>
+    /// <summary>Splits a typed full name into first name (first word) and last name (the rest).</summary>
+    public static (string First, string Last) SplitName(string full)
+    {
+        full = (full ?? "").Trim();
+        int i = full.IndexOf(' ');
+        return i < 0 ? (full, "") : (full.Substring(0, i), full.Substring(i + 1).Trim());
+    }
+
     public const string SeatSql =
         "CONCAT(((s.seat_no - 1) DIV 4) + 1, ELT(((s.seat_no - 1) MOD 4) + 1, 'A', 'B', 'C', 'D'))";
 

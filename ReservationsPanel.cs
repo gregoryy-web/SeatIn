@@ -205,8 +205,8 @@ public class ReservationsPanel : UserControl, IRefreshable
         if (v == null) return;
 
         using var up = Data.Cmd(conn, null,
-            "UPDATE passenger SET full_name = @n, contact_no = @c WHERE passenger_id = @p",
-            ("n", v["name"]), ("c", v["contact"]), ("p", passengerId));
+            "UPDATE passenger SET first_name = @fn, middle_name = NULL, last_name = @ln, contact_no = @c WHERE passenger_id = @p",
+            ("fn", Data.SplitName(v["name"]).First), ("ln", Data.SplitName(v["name"]).Last), ("c", v["contact"]), ("p", passengerId));
         up.ExecuteNonQuery();
         Audit.Log("Updated passenger details on booking " + Theme.GridText(grid, "Reference"));
         RefreshData();
