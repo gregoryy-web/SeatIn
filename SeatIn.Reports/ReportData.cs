@@ -47,11 +47,33 @@ namespace SeatIn.Reports
                         }
                         if (table.Columns.Contains("PreparedBy")) row["PreparedBy"] = req.PreparedBy;
                         if (table.Columns.Contains("Period")) row["Period"] = req.Period;
+                        AddFareParts(row, table);
                         table.Rows.Add(row);
                     }
                 }
             }
             return ds;
+        }
+
+        /// <summary>
+        /// Fills GrossFare, DiscountPct, Discount, VatableSales, VatExemptSales and Vat from the amount that was paid
+        /// (Fare on the manifest and passenger list, Amount on the sales report).
+        /// </summary>
+        private static void AddFareParts(DataRow row, DataTable table)
+        {
+            string amountCol = table.Columns.Contains("Fare") ? "Fare" : table.Columns.Contains("Amount") ? "Amount" : null;
+            if (amountCol == null || row[amountCol] == DBNull.Value) return;
+
+            string type = table.Columns.Contains("FareType") && row["FareType"] != DBNull.Value
+                ? Convert.ToString(row["FareType"]) : "Regular";
+            FareParts p = FareMath.Compute(Convert.ToDecimal(row[amountCol]), type);
+
+            if (table.Columns.Contains("GrossFare")) row["GrossFare"] = p.Gross;
+            if (table.Columns.Contains("DiscountPct")) row["DiscountPct"] = p.DiscountRate * 100m;
+            if (table.Columns.Contains("Discount")) row["Discount"] = p.Discount;
+            if (table.Columns.Contains("VatableSales")) row["VatableSales"] = p.Vatable;
+            if (table.Columns.Contains("VatExemptSales")) row["VatExemptSales"] = p.VatExempt;
+            if (table.Columns.Contains("Vat")) row["Vat"] = p.Vat;
         }
 
         private static MySqlCommand Command(MySqlConnection conn, ReportRequest req)
@@ -90,6 +112,7 @@ namespace SeatIn.Reports
                                tk.ticket_no AS TicketNo,
                                rv.reference_no AS Reference,
                                p.full_name AS Passenger,
+                               p.discount_type AS FareType,
                                CONCAT(r.origin, ' to ', r.destination) AS Route,
                                rv.booking_type AS BookingType,
                                py.method AS Method,
@@ -114,7 +137,8 @@ namespace SeatIn.Reports
                                p.full_name AS Passenger,
                                p.contact_no AS Contact,
                                p.discount_type AS FareType,
-                               rv.booking_type AS BookingType
+                               rv.booking_type AS BookingType,
+                               rv.total_fare AS Fare
                         FROM reservation rv
                         JOIN passenger p ON p.passenger_id = rv.passenger_id
                         JOIN trip t ON t.trip_id = rv.trip_id

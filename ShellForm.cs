@@ -72,15 +72,17 @@ public abstract class ShellForm : Form
         brand.Controls.Add(new Label
         {
             Text = portalName,
-            Font = Theme.Ui(9),
-            ForeColor = Theme.OnDarkMuted,
+            Font = Theme.Ui(9, true),
+            ForeColor = Theme.Orange,
             AutoSize = true,
             Location = new Point(23, 58)
         });
         brand.Paint += (_, e) =>
         {
-            using var pen = new Pen(Color.FromArgb(45, 58, 100));
-            e.Graphics.DrawLine(pen, 16, brand.Height - 1, brand.Width - 16, brand.Height - 1);
+            var r = new Rectangle(0, brand.Height - 4, brand.Width, 4);
+            using var br = new System.Drawing.Drawing2D.LinearGradientBrush(r, Theme.Red, Theme.Orange,
+                System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(br, r);
         };
 
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 132, BackColor = Theme.Deep };
@@ -113,7 +115,7 @@ public abstract class ShellForm : Form
     {
         var header = new Panel { Dock = DockStyle.Top, Height = 88, BackColor = Theme.Surface };
         lblTitle.Font = Theme.Ui(20, true);
-        lblTitle.ForeColor = Theme.Text;
+        lblTitle.ForeColor = Theme.Navy;
         lblTitle.AutoSize = true;
         lblTitle.Location = new Point(0, 0);
         lblSub.ForeColor = Theme.Muted;
@@ -121,6 +123,13 @@ public abstract class ShellForm : Form
         lblSub.Location = new Point(2, 46);
         header.Controls.Add(lblTitle);
         header.Controls.Add(lblSub);
+        header.Paint += (_, e) =>
+        {
+            var r = new Rectangle(2, 76, 56, 4);
+            using var br = new System.Drawing.Drawing2D.LinearGradientBrush(r, Theme.Red, Theme.Orange,
+                System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(br, r);
+        };
 
         var border = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Border, Padding = new Padding(1) };
         border.Controls.Add(cardInner);

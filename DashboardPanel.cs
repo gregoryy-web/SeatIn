@@ -20,7 +20,7 @@ public class DashboardPanel : UserControl, IRefreshable
         {
             Text = "Welcome, " + Session.Username + ". Here is today at the terminal.",
             Font = Theme.Ui(13, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             Dock = DockStyle.Top,
             Height = 52,
             Padding = new Padding(24, 18, 0, 0)
@@ -41,7 +41,7 @@ public class DashboardPanel : UserControl, IRefreshable
         {
             Text = value,
             Font = Theme.Ui(24, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             AutoSize = true,
             Location = new Point(16, 22)
         });

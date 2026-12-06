@@ -39,10 +39,10 @@ public class SeatPicker : Panel
         var f = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
         var items = new List<(string, Color)>
         {
-            ("Available", Theme.SeatFree), ("Selected", Theme.Primary),
+            ("Available", Theme.SeatFree), ("Selected", Theme.Accent),
             ("On hold", Theme.SeatHold), ("Booked", Theme.SeatBusy)
         };
-        if (showOwn) items.Add(("Your seat", Theme.PrimaryDark));
+        if (showOwn) items.Add(("Your seat", Theme.Navy));
         foreach (var (text, color) in items)
         {
             f.Controls.Add(new Panel { Size = new Size(14, 14), BackColor = color, Margin = new Padding(0, 5, 5, 0) });
@@ -68,12 +68,12 @@ public class SeatPicker : Panel
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = RoundRect(new Rectangle(1, 1, body.Width - 3, body.Height - 3), 26);
-        using var pen = new Pen(Color.FromArgb(200, 210, 228), 2);
-        using var fill = new SolidBrush(Color.FromArgb(247, 249, 253));
+        using var pen = new Pen(Color.FromArgb(218, 210, 202), 2);
+        using var fill = new SolidBrush(Color.FromArgb(250, 248, 245));
         g.FillPath(fill, path);
         g.DrawPath(pen, path);
 
-        using var chip = new SolidBrush(Color.FromArgb(226, 232, 245));
+        using var chip = new SolidBrush(Color.FromArgb(237, 232, 226));
         g.FillRectangle(chip, Pad, 16, 84, 30);
         using var f = Theme.Ui(8.5f, true);
         using var tb = new SolidBrush(Theme.Muted);
@@ -144,7 +144,7 @@ public class SeatPicker : Panel
         bool free = info.Status == "Available" && !info.Own;
         if (info.Own)
         {
-            b.BackColor = Theme.PrimaryDark; b.ForeColor = Color.White;
+            b.BackColor = Theme.Navy; b.ForeColor = Color.White;
         }
         else if (info.Status == "Available")
         {
@@ -159,7 +159,7 @@ public class SeatPicker : Panel
             b.BackColor = Theme.SeatBusy; b.ForeColor = Color.White;
         }
         b.Cursor = free ? Cursors.Hand : Cursors.No;
-        b.FlatAppearance.MouseOverBackColor = free ? Theme.Primary : b.BackColor;
+        b.FlatAppearance.MouseOverBackColor = free ? Theme.Accent : b.BackColor;
     }
 
     private void Pick(Button b)
@@ -171,7 +171,7 @@ public class SeatPicker : Panel
         selected = b;
         SelectedSeatId = info.Id;
         SelectedSeatNo = info.No;
-        b.BackColor = Theme.Primary;
+        b.BackColor = Theme.Accent;
         b.ForeColor = Color.White;
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }

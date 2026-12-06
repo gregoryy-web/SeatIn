@@ -58,7 +58,7 @@ public class BookingForm : Form
         int lx = 26;
         foreach (var (text, color) in new[]
         {
-            ("Available", Color.White), ("Selected", Theme.Primary),
+            ("Available", Color.White), ("Selected", Theme.Accent),
             ("On hold", Color.FromArgb(255, 213, 128)), ("Booked", Color.FromArgb(190, 190, 190))
         })
         {
@@ -238,8 +238,8 @@ public class BookingForm : Form
         switch (status)
         {
             case "Available":
-                b.BackColor = Color.White; b.ForeColor = Theme.Primary;
-                b.FlatAppearance.BorderColor = Theme.Primary;
+                b.BackColor = Color.White; b.ForeColor = Theme.SeatFree;
+                b.FlatAppearance.BorderColor = Theme.SeatFree;
                 break;
             case "Locked":
                 b.BackColor = Color.FromArgb(255, 213, 128); b.ForeColor = Color.FromArgb(90, 60, 0);
@@ -264,7 +264,7 @@ public class BookingForm : Form
         selectedButton = b;
         selectedSeatId = seatId;
         selectedSeatNo = seatNo;
-        b.BackColor = Theme.Primary;
+        b.BackColor = Theme.Accent;
         b.ForeColor = Color.White;
         lblSelected.Text = "Selected seat: " + seatNo;
     }

@@ -22,7 +22,7 @@ public class ReportsPanel : UserControl, IRefreshable
         {
             Text = "Reports",
             Font = Theme.Ui(16, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             AutoSize = true,
             Location = new Point(30, 24)
         });

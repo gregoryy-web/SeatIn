@@ -12,9 +12,9 @@ namespace SeatIn;
 /// </summary>
 public class LandingForm : Form
 {
-    private static readonly Color Navy = Color.FromArgb(22, 34, 84);
-    private static readonly Color Red = Color.FromArgb(214, 40, 44);
-    private static readonly Color Orange = Color.FromArgb(242, 140, 22);
+    private static readonly Color Navy = Theme.Navy;
+    private static readonly Color Red = Theme.Red;
+    private static readonly Color Orange = Theme.Orange;
 
     private readonly BannerPanel banner = new() { Dock = DockStyle.Top, Height = 280 };
     private readonly ComboBox cboOrigin = new() { Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -123,7 +123,7 @@ public class LandingForm : Form
         };
         b.FlatAppearance.BorderColor = color;
         b.FlatAppearance.BorderSize = 1;
-        b.FlatAppearance.MouseOverBackColor = filled ? ControlPaint.Dark(color, 0.08f) : Color.FromArgb(238, 242, 250);
+        b.FlatAppearance.MouseOverBackColor = filled ? ControlPaint.Dark(color, 0.08f) : Theme.Tint;
         b.Click += click;
         return b;
     }

@@ -80,7 +80,7 @@ public class BannerPanel : Control
     private void PaintFallback(Graphics g)
     {
         if (Width <= 0 || Height <= 0) return;
-        using var bg = new LinearGradientBrush(ClientRectangle, Color.FromArgb(22, 34, 84), Color.FromArgb(60, 80, 150),
+        using var bg = new LinearGradientBrush(ClientRectangle, Theme.Navy, Theme.Red,
             LinearGradientMode.Horizontal);
         g.FillRectangle(bg, ClientRectangle);
         g.SmoothingMode = SmoothingMode.AntiAlias;

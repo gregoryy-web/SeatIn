@@ -12,9 +12,9 @@ namespace SeatIn.Reports
     public static class ReportStyler
     {
         private static readonly Color Navy = Color.FromArgb(22, 34, 84);
-        private static readonly Color Ink = Color.FromArgb(30, 41, 59);
-        private static readonly Color Soft = Color.FromArgb(238, 242, 250);
-        private static readonly Color Grey = Color.FromArgb(100, 116, 139);
+        private static readonly Color Ink = Color.FromArgb(33, 37, 52);
+        private static readonly Color Soft = Color.FromArgb(253, 240, 236);
+        private static readonly Color Grey = Color.FromArgb(108, 114, 128);
         private const string FontName = "Segoe UI";
 
         public static void Apply(ReportDocument report)
@@ -45,6 +45,7 @@ namespace SeatIn.Reports
                     StyleObjects(s, Navy, FontStyle.Bold, 10.5f);
                     break;
                 case AreaSectionKind.ReportFooter:
+                    s.SectionFormat.BackgroundColor = Soft;
                     StyleObjects(s, Navy, FontStyle.Bold, 11f);
                     break;
                 case AreaSectionKind.PageFooter:

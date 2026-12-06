@@ -13,7 +13,7 @@ public class ImagePanel : Panel
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
-        BackColor = Theme.PrimaryDark; // shown when no picture file exists
+        BackColor = Theme.Navy; // shown when no picture file exists
     }
 
     protected override void OnPaint(PaintEventArgs e)

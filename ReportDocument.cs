@@ -1,4 +1,5 @@
 using System.Data;
+using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 
 namespace SeatIn;
@@ -14,11 +15,16 @@ public class ReportDocument : PrintDocument
     public List<string> FooterLines { get; } = new();
     public DataTable Table { get; set; } = new();
 
+    /// <summary>Boxed computation printed under the table (label, value). The last line is the grand total.</summary>
+    public List<(string Label, string Value)> Summary { get; } = new();
+    public string SummaryTitle { get; set; } = "Fare Computation";
+
     private int nextRow;
     private int pageNo;
     private float[]? colWidths;
 
-    private static readonly Font FBand = new("Segoe UI", 12, FontStyle.Bold);
+    private static readonly Font FBand = new("Segoe UI", 18, FontStyle.Bold);
+    private static readonly Font FTag = new("Segoe UI", 9, FontStyle.Bold);
     private static readonly Font FTitle = new("Segoe UI", 18, FontStyle.Bold);
     private static readonly Font FBody = new("Segoe UI", 9.5f);
     private static readonly Font FBold = new("Segoe UI", 9.5f, FontStyle.Bold);
@@ -63,18 +69,28 @@ public class ReportDocument : PrintDocument
         pageNo++;
         float y = m.Top;
 
-        // Red header band
-        using (var band = new SolidBrush(Theme.Primary))
-            g.FillRectangle(band, m.Left, y, m.Width, 38);
-        g.DrawString("SeatIn  |  Inter-City Bus and Van Terminal", FBand, Brushes.White, m.Left + 10, y + 8);
-        y += 52;
+        // Navy header band with the red to orange line (same look as the landing page)
+        using (var band = new SolidBrush(Theme.Navy))
+            g.FillRectangle(band, m.Left, y, m.Width, 46);
+        var accent = new Rectangle(m.Left, (int)y + 46, m.Width, 4);
+        using (var gb = new LinearGradientBrush(accent, Theme.Red, Theme.Orange, LinearGradientMode.Horizontal))
+            g.FillRectangle(gb, accent);
+        g.DrawString("SeatIn", FBand, Brushes.White, m.Left + 12, y + 5);
+        float brandW = g.MeasureString("SeatIn", FBand).Width;
+        using (var orange = new SolidBrush(Theme.Orange))
+            g.DrawString("Inter-City Bus and Van Terminal", FTag, orange, m.Left + 16 + brandW, y + 17);
+        using (var sfNow = new StringFormat { Alignment = StringAlignment.Far })
+        using (var soft = new SolidBrush(Theme.OnDarkMuted))
+            g.DrawString(DateTime.Now.ToString("MMM dd, yyyy"), FTag, soft, new RectangleF(m.Left, y + 16, m.Width - 12, 20), sfNow);
+        y += 66;
 
         using var textBrush = new SolidBrush(Theme.Text);
         using var mutedBrush = new SolidBrush(Theme.Muted);
 
         if (pageNo == 1)
         {
-            g.DrawString(Title, FTitle, textBrush, m.Left, y);
+            using (var navyBrush = new SolidBrush(Theme.Navy))
+                g.DrawString(Title, FTitle, navyBrush, m.Left, y);
             y += FTitle.GetHeight(g) + 4;
             foreach (string line in HeaderLines)
             {
@@ -109,7 +125,9 @@ public class ReportDocument : PrintDocument
             }
 
             float rowH = FBody.GetHeight(g) + 10;
-            float footerReserve = FooterLines.Count * (FBody.GetHeight(g) + 4) + 24;
+            float sumLineH = FBody.GetHeight(g) + 9;
+            float summaryH = Summary.Count > 0 ? (Summary.Count + 1) * sumLineH + 6 : 0;
+            float footerReserve = Math.Max(FooterLines.Count * (FBody.GetHeight(g) + 4), summaryH) + 24;
             float bottomLimit = m.Bottom - 28 - footerReserve;
 
             using var sfLeft = new StringFormat
@@ -122,7 +140,7 @@ public class ReportDocument : PrintDocument
             using var sfRight = new StringFormat(sfLeft) { Alignment = StringAlignment.Far };
 
             // Table header row
-            using (var head = new SolidBrush(Theme.PrimaryDark))
+            using (var head = new SolidBrush(Theme.Navy))
                 g.FillRectangle(head, m.Left, y, m.Width, rowH);
             float x = m.Left;
             for (int c = 0; c < cols; c++)
@@ -134,8 +152,8 @@ public class ReportDocument : PrintDocument
             }
             y += rowH;
 
-            using var tint = new SolidBrush(Color.FromArgb(243, 247, 254));
-            using var linePen = new Pen(Color.FromArgb(218, 226, 240));
+            using var tint = new SolidBrush(Color.FromArgb(251, 248, 245));
+            using var linePen = new Pen(Color.FromArgb(228, 222, 215));
             bool drewAny = false;
 
             while (nextRow < Table.Rows.Count && (!drewAny || y + rowH <= bottomLimit))
@@ -168,10 +186,41 @@ public class ReportDocument : PrintDocument
                 using var pen = new Pen(Theme.Primary, 2);
                 g.DrawLine(pen, m.Left, y, m.Left + m.Width, y);
                 y += 8;
+                float footerTop = y;
                 foreach (string line in FooterLines)
                 {
                     g.DrawString(line, FBold, textBrush, m.Left, y);
                     y += FBody.GetHeight(g) + 4;
+                }
+
+                if (Summary.Count > 0)
+                {
+                    float boxW = 430;
+                    float bx = m.Right - boxW;
+                    float by = footerTop;
+                    using var navyBrush = new SolidBrush(Theme.Navy);
+                    g.FillRectangle(navyBrush, bx, by, boxW, sumLineH);
+                    g.DrawString(SummaryTitle, FBold, Brushes.White, new RectangleF(bx + 10, by, boxW - 20, sumLineH), sfLeft);
+                    by += sumLineH;
+                    for (int i = 0; i < Summary.Count; i++)
+                    {
+                        bool last = i == Summary.Count - 1;
+                        var rowRect = new RectangleF(bx, by, boxW, sumLineH);
+                        if (last)
+                        {
+                            using var red = new SolidBrush(Theme.Primary);
+                            g.FillRectangle(red, rowRect);
+                        }
+                        else if (i % 2 == 1)
+                            g.FillRectangle(tint, rowRect);
+                        Brush fg = last ? Brushes.White : textBrush;
+                        Font f = last ? FBold : FBody;
+                        g.DrawString(Summary[i].Label, f, fg, new RectangleF(bx + 10, by, boxW - 170, sumLineH), sfLeft);
+                        g.DrawString(Summary[i].Value, FBold, fg, new RectangleF(bx + boxW - 160, by, 150, sumLineH), sfRight);
+                        by += sumLineH;
+                    }
+                    using var boxPen = new Pen(Color.FromArgb(228, 222, 215));
+                    g.DrawRectangle(boxPen, bx, footerTop, boxW, by - footerTop);
                 }
             }
             e.HasMorePages = !done;

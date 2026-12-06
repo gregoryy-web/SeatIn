@@ -15,7 +15,7 @@ public class BackupPanel : UserControl, IRefreshable
         {
             Text = "Backup and Restore",
             Font = Theme.Ui(16, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             AutoSize = true,
             Location = new Point(30, 24)
         });
@@ -41,7 +41,7 @@ public class BackupPanel : UserControl, IRefreshable
         {
             Text = title,
             Font = Theme.Ui(12, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             AutoSize = true,
             Location = new Point(18, 14)
         });

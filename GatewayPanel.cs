@@ -10,7 +10,7 @@ public class GatewayPanel : UserControl, IRefreshable
     private readonly TextBox txtSearch = new() { Width = 200 };
     private readonly ComboBox cboProvider = new() { Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox cboStatus = new() { Width = 120, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly Label lblTotals = new() { AutoSize = true, ForeColor = Theme.PrimaryDark, Margin = new Padding(12, 8, 0, 0), Font = Theme.Ui(10, true) };
+    private readonly Label lblTotals = new() { AutoSize = true, ForeColor = Theme.Navy, Margin = new Padding(12, 8, 0, 0), Font = Theme.Ui(10, true) };
     private readonly DataGridView txnGrid = new() { Dock = DockStyle.Fill };
     private readonly DataGridView walletGrid = new() { Dock = DockStyle.Fill };
 
@@ -60,7 +60,7 @@ public class GatewayPanel : UserControl, IRefreshable
         {
             Text = "Demo wallets",
             Font = Theme.Ui(12, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             AutoSize = true,
             Margin = new Padding(0, 4, 18, 0)
         });

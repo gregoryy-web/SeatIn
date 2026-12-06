@@ -65,7 +65,7 @@ public class SignUpForm : Form
             ReadOnly = true,
             TabStop = false,
             TextAlign = HorizontalAlignment.Center,
-            BackColor = Color.FromArgb(245, 247, 250)
+            BackColor = Color.FromArgb(246, 244, 242)
         };
         txtPrefix.SetBounds(32, y + 22, 52, 28);
         Controls.Add(txtPrefix);

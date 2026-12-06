@@ -11,10 +11,17 @@
               <xs:element name="TicketNo" type="xs:string" minOccurs="0" />
               <xs:element name="Reference" type="xs:string" minOccurs="0" />
               <xs:element name="Passenger" type="xs:string" minOccurs="0" />
+              <xs:element name="FareType" type="xs:string" minOccurs="0" />
               <xs:element name="Route" type="xs:string" minOccurs="0" />
               <xs:element name="BookingType" type="xs:string" minOccurs="0" />
               <xs:element name="Method" type="xs:string" minOccurs="0" />
               <xs:element name="Amount" type="xs:decimal" minOccurs="0" />
+              <xs:element name="GrossFare" type="xs:decimal" minOccurs="0" />
+              <xs:element name="DiscountPct" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Discount" type="xs:decimal" minOccurs="0" />
+              <xs:element name="VatableSales" type="xs:decimal" minOccurs="0" />
+              <xs:element name="VatExemptSales" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Vat" type="xs:decimal" minOccurs="0" />
               <xs:element name="PreparedBy" type="xs:string" minOccurs="0" />
             </xs:sequence>
           </xs:complexType>

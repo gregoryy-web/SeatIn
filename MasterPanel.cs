@@ -37,7 +37,7 @@ public class MasterPanel : UserControl, IRefreshable
         {
             Text = title,
             Font = Theme.Ui(13, true),
-            ForeColor = Theme.PrimaryDark,
+            ForeColor = Theme.Navy,
             AutoSize = true,
             Margin = new Padding(0, 4, 20, 0)
         });
