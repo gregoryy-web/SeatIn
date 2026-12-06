@@ -1,42 +1,55 @@
 using System.Data;
+using System.Drawing.Drawing2D;
 using System.Text;
 using MySqlConnector;
 
 namespace SeatIn;
 
 /// <summary>
-/// Public page for guests: browse live trips, log in or sign up.
+/// Public page for guests: the SeatIn banner, live trips, Login and Sign Up.
 /// Once someone logs in, this window hides and their own portal opens.
+/// The colours come from the banner picture (navy, red, orange); the portals keep their own theme.
 /// </summary>
 public class LandingForm : Form
 {
+    private static readonly Color Navy = Color.FromArgb(22, 34, 84);
+    private static readonly Color Red = Color.FromArgb(214, 40, 44);
+    private static readonly Color Orange = Color.FromArgb(242, 140, 22);
+
+    private readonly BannerPanel banner = new() { Dock = DockStyle.Top, Height = 280 };
     private readonly ComboBox cboOrigin = new() { Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox cboDestination = new() { Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly CheckBox chkAnyDate = new() { Text = "Any date", Checked = true, AutoSize = true, Margin = new Padding(8, 6, 4, 0) };
-    private readonly DateTimePicker dtpDate = new() { Format = DateTimePickerFormat.Short, Width = 110, Enabled = false };
+    private readonly CheckBox chkAnyDate = new() { Text = "Any date", Checked = true, AutoSize = true, Margin = new Padding(8, 7, 4, 0) };
+    private readonly DateTimePicker dtpDate = new() { Format = DateTimePickerFormat.Short, Width = 110, Enabled = false, Margin = new Padding(0, 3, 14, 0) };
     private readonly DataGridView grid = new() { Dock = DockStyle.Fill };
-    private readonly Label lblStatus = new() { AutoSize = true, ForeColor = Theme.Muted };
+    private readonly Label lblStatus = new() { Dock = DockStyle.Bottom, Height = 28, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
     private readonly System.Windows.Forms.Timer releaseTimer = new() { Interval = 60000 };
 
     public LandingForm()
     {
-        Text = "SeatIn - Inter-City Bus and Van Terminal";
-        ClientSize = new Size(1100, 720);
-        MinimumSize = new Size(940, 600);
+        Text = "SeatIn - Laging mabilis at madalang biyahe";
+        MinimumSize = new Size(980, 640);
+        ClientSize = new Size(1180, 760);
+        WindowState = FormWindowState.Maximized;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Theme.Surface;
         Font = Theme.Ui();
         dtpDate.MinDate = DateTime.Today;
 
+        banner.Picture = LoadImage("landing_banner.jpg");
+        banner.BookNowClicked += (_, _) => OnLoginClick();
+
         Controls.Add(BuildMain());
         Controls.Add(BuildFooter());
-        Controls.Add(BuildHero());
+        Controls.Add(banner);
         Controls.Add(BuildNav());
 
         chkAnyDate.CheckedChanged += (_, _) => dtpDate.Enabled = !chkAnyDate.Checked;
+        Resize += (_, _) => FitBanner();
 
         Load += (_, _) =>
         {
+            FitBanner();
             Data.ReleaseExpiredQuiet();
             LoadRoutes();
             SearchTrips();
@@ -50,16 +63,100 @@ public class LandingForm : Form
         FormClosed += (_, _) => releaseTimer.Stop();
     }
 
+    /// <summary>
+    /// Reads a picture from the Images folder. The picture is copied into a Bitmap so it does not depend on
+    /// the file or on a stream that has to stay open (a closed stream is what makes pictures glitch).
+    /// </summary>
+    private static Image? LoadImage(string fileName)
+    {
+        try
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Images", fileName);
+            if (!File.Exists(path)) return null;
+            using var ms = new MemoryStream(File.ReadAllBytes(path));
+            using var temp = Image.FromStream(ms);
+            return new Bitmap(temp);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The banner takes up to 40% of the window height and keeps the picture's proportions.</summary>
+    private void FitBanner()
+    {
+        float aspect = banner.Picture == null ? 0.30f : (float)banner.Picture.Height / banner.Picture.Width;
+        int byWidth = (int)(ClientSize.Width * aspect);
+        int byHeight = (int)(ClientSize.Height * 0.40);
+        int target = Math.Max(150, Math.Min(byWidth, byHeight));
+        if (banner.Height != target) banner.Height = target;
+    }
+
+    // ------------------------------------------------------------ pieces
+    private static Button BrandButton(string text, Color color, bool filled, int width, int height, EventHandler click)
+    {
+        var b = new Button
+        {
+            Text = text,
+            Size = new Size(width, height),
+            Margin = new Padding(0, 0, 10, 0),
+            FlatStyle = FlatStyle.Flat,
+            Font = Theme.Ui(10, true),
+            Cursor = Cursors.Hand,
+            UseVisualStyleBackColor = false,
+            BackColor = filled ? color : Color.White,
+            ForeColor = filled ? Color.White : color
+        };
+        b.FlatAppearance.BorderColor = color;
+        b.FlatAppearance.BorderSize = 1;
+        b.FlatAppearance.MouseOverBackColor = filled ? ControlPaint.Dark(color, 0.08f) : Color.FromArgb(238, 242, 250);
+        b.Click += click;
+        return b;
+    }
+
     private Control BuildNav()
     {
-        var nav = new Panel { Dock = DockStyle.Top, Height = 68, BackColor = Color.White };
+        var nav = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Color.White };
+
+        var logo = LoadImage("seatin_logo.png");
+        if (logo != null)
+        {
+            nav.Controls.Add(new PictureBox
+            {
+                Image = logo,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Bounds = new Rectangle(24, 8, 64, 56),
+                BackColor = Color.White
+            });
+        }
+        else
+        {
+            nav.Controls.Add(new Label
+            {
+                Text = "SeatIn",
+                Font = Theme.Ui(20, true),
+                ForeColor = Red,
+                AutoSize = true,
+                Location = new Point(24, 18)
+            });
+        }
+
         nav.Controls.Add(new Label
         {
             Text = "SeatIn",
             Font = Theme.Ui(20, true),
-            ForeColor = Theme.Primary,
+            ForeColor = Navy,
             AutoSize = true,
-            Location = new Point(28, 14)
+            Location = new Point(96, 12)
+        });
+        nav.Controls.Add(new Label
+        {
+            Text = "Travel Easy",
+            Font = Theme.Ui(9.5f, true),
+            ForeColor = Orange,
+            AutoSize = true,
+            Location = new Point(99, 44)
         });
 
         var right = new FlowLayoutPanel
@@ -67,82 +164,95 @@ public class LandingForm : Form
             Dock = DockStyle.Right,
             AutoSize = true,
             WrapContents = false,
-            Padding = new Padding(0, 14, 24, 0)
+            Padding = new Padding(0, 15, 24, 0)
         };
-        right.Controls.Add(Theme.MakeButton("Sign Up", (_, _) => OnSignUpClick(), false, 110, 40));
-        right.Controls.Add(Theme.MakeButton("Login", (_, _) => OnLoginClick(), true, 110, 40));
+        right.Controls.Add(BrandButton("Sign Up", Navy, false, 112, 40, (_, _) => OnSignUpClick()));
+        right.Controls.Add(BrandButton("Login", Red, true, 112, 40, (_, _) => OnLoginClick()));
         nav.Controls.Add(right);
+
+        // red to orange line under the bar, like the banner artwork
         nav.Paint += (_, e) =>
         {
-            using var pen = new Pen(Theme.Primary, 2);
-            e.Graphics.DrawLine(pen, 0, nav.Height - 1, nav.Width, nav.Height - 1);
+            if (nav.Width <= 0) return;
+            var r = new Rectangle(0, nav.Height - 4, nav.Width, 4);
+            using var br = new LinearGradientBrush(r, Red, Orange, LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(br, r);
         };
         return nav;
     }
 
-    private Control BuildHero()
-    {
-        var hero = new Panel { Dock = DockStyle.Top, Height = 128, BackColor = Theme.Deep };
-        hero.Controls.Add(new Label
-        {
-            Text = "Reserve your seat. Ride with ease.",
-            Font = Theme.Ui(26, true),
-            ForeColor = Color.White,
-            AutoSize = true,
-            Location = new Point(32, 24)
-        });
-        hero.Controls.Add(new Label
-        {
-            Text = "Check live schedules below. Log in to pick your seat and get your digital ticket.",
-            Font = Theme.Ui(11),
-            ForeColor = Theme.OnDark,
-            AutoSize = true,
-            Location = new Point(35, 76)
-        });
-        return hero;
-    }
-
     private Control BuildFooter()
     {
-        var f = new Panel { Dock = DockStyle.Bottom, Height = 38, BackColor = Theme.Deep };
-        f.Controls.Add(new Label
+        var f = new Panel { Dock = DockStyle.Bottom, Height = 40, BackColor = Navy };
+        var left = new FlowLayoutPanel
         {
-            Text = "\u00A9 2026 SeatIn  |  Group 6  |  A seat is held " + Data.LockMinutes +
-                   " minutes while you pay. Student, Senior and PWD fares get 20% off.",
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            WrapContents = false,
+            Padding = new Padding(28, 10, 0, 0),
+            BackColor = Color.Transparent
+        };
+        left.Controls.Add(new Label
+        {
+            Text = "POWERED BY",
             ForeColor = Theme.OnDarkMuted,
+            Font = Theme.Ui(8.5f, true),
+            AutoSize = true,
+            Margin = new Padding(0, 3, 6, 0)
+        });
+        left.Controls.Add(new Label
+        {
+            Text = "SeatIn Systems",
+            ForeColor = Orange,
+            Font = Theme.Ui(11, true),
+            AutoSize = true,
+            Margin = new Padding(0)
+        });
+        var right = new Label
+        {
+            Text = "A seat is held " + Data.LockMinutes + " minutes while you pay   |   Student, Senior and PWD fares get 20% off",
+            ForeColor = Theme.OnDark,
             Font = Theme.Ui(9),
             AutoSize = true,
-            Location = new Point(32, 11)
-        });
+            Dock = DockStyle.Right,
+            Padding = new Padding(0, 12, 28, 0)
+        };
+        f.Controls.Add(left);
+        f.Controls.Add(right);
         return f;
     }
 
     private Control BuildMain()
     {
-        var main = new Panel { Dock = DockStyle.Fill, Padding = new Padding(32, 18, 32, 14), BackColor = Theme.Surface };
+        var main = new Panel { Dock = DockStyle.Fill, Padding = new Padding(32, 12, 32, 8), BackColor = Theme.Surface };
 
         var bar = Theme.Bar();
         bar.BackColor = Theme.Surface;
         bar.Padding = new Padding(0, 0, 0, 8);
+        bar.Controls.Add(new Label
+        {
+            Text = "Find your trip",
+            Font = Theme.Ui(13, true),
+            ForeColor = Navy,
+            AutoSize = true,
+            Margin = new Padding(0, 4, 26, 0)
+        });
         bar.Controls.Add(Theme.Lbl("From"));
         bar.Controls.Add(cboOrigin);
         bar.Controls.Add(Theme.Lbl("To"));
         bar.Controls.Add(cboDestination);
         bar.Controls.Add(chkAnyDate);
         bar.Controls.Add(dtpDate);
-        bar.Controls.Add(Theme.MakeButton("Search Trips", (_, _) => SearchTrips(), true, 130, 30));
+        bar.Controls.Add(BrandButton("Search Trips", Navy, true, 130, 32, (_, _) => SearchTrips()));
+        bar.Controls.Add(BrandButton("Login to Reserve a Seat", Red, true, 220, 32, (_, _) => OnReserveClick()));
 
         Theme.StyleGrid(grid);
-
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(0, 10, 0, 0) };
-        var reserve = Theme.MakeButton("Login to Reserve a Seat", (_, _) => OnReserveClick(), true, 240, 40);
-        reserve.Dock = DockStyle.Right;
-        lblStatus.Location = new Point(0, 20);
-        bottom.Controls.Add(reserve);
-        bottom.Controls.Add(lblStatus);
+        grid.ColumnHeadersDefaultCellStyle.BackColor = Navy;
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Navy;
+        grid.DefaultCellStyle.SelectionBackColor = Red;
 
         main.Controls.Add(grid);
-        main.Controls.Add(bottom);
+        main.Controls.Add(lblStatus);
         main.Controls.Add(bar);
         return main;
     }
@@ -217,7 +327,9 @@ public class LandingForm : Form
             DataTable table = Data.Table(conn, sql.ToString(), ps.ToArray());
             grid.DataSource = table;
             Theme.FinishGrid(grid, "trip_id");
-            lblStatus.Text = table.Rows.Count == 0 ? "No trips found for your search." : table.Rows.Count + " trip(s) found. Click a column header to sort.";
+            lblStatus.Text = table.Rows.Count == 0
+                ? "No trips found for your search."
+                : table.Rows.Count + " trip(s) found. Click a column header to sort, or tap BOOK NOW in the banner to log in.";
         }
         catch (Exception)
         {
@@ -225,6 +337,7 @@ public class LandingForm : Form
         }
     }
 
+    // ------------------------------------------------------------ actions
     private void OnLoginClick()
     {
         using var f = new LoginForm();
