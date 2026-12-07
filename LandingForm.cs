@@ -32,7 +32,9 @@ public class LandingForm : Form, IMessageFilter
     private readonly Panel host = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Surface };
     private readonly HeroSection hero;
     private readonly Panel trips = new() { Dock = DockStyle.Top, BackColor = Theme.Surface, Height = 400 };
-    private readonly FeatureStrip strip;
+    private readonly WhySection why;
+    private readonly RoutesSection routesSection;
+    private readonly TopBar topBar = new();
     private readonly FeatureRow[] rows;
     private readonly StepsSection steps;
     private readonly FaqSection faq;
@@ -104,12 +106,13 @@ public class LandingForm : Form, IMessageFilter
         hero = new HeroSection(LoadImage("hero_bg.jpg"), BuildSearchCard(),
             () => { ScrollToY(0); cboOrigin.Focus(); }, OnLoginClick);
 
-        strip = new FeatureStrip(new (string, string, int)[]
+        why = new WhySection(new (string, string, int)[]
         {
-            ("Live seat availability", "See the seats left on every trip before you book", 0),
-            ("Seats held " + lockMin + " minutes", "Your seat is kept for you while you pay", 1),
-            ("20% off selected fares", "Student, Senior and PWD passengers", 2)
+            ("Live seat availability", "See how many seats are left on every trip before you book.", 0),
+            ("Seats held " + lockMin + " minutes", "Your seat is kept for you while you complete the payment.", 1),
+            ("20% off selected fares", "Student, Senior and PWD passengers save on every trip.", 2)
         });
+        routesSection = new RoutesSection(PickRoute);
 
         rows = new[]
         {
@@ -147,13 +150,14 @@ public class LandingForm : Form, IMessageFilter
             DoReserve = OnReserveClick
         };
 
-        sections = new Control[] { hero, BuildTrips(), strip, rows[0], rows[1], rows[2], steps, faq, cta, footer };
+        sections = new Control[] { hero, BuildTrips(), why, routesSection, rows[0], rows[1], rows[2], steps, faq, cta, footer };
 
         SuspendLayout();
         // docking order: the control added LAST is placed first (top). So add bottom-to-top.
         for (int i = sections.Length - 1; i >= 0; i--) host.Controls.Add(sections[i]);
         Controls.Add(host);
         Controls.Add(BuildNav());
+        Controls.Add(topBar);     // added last, so it sits at the very top
         ResumeLayout(true);
 
         // double buffering removes flicker while the page scrolls
@@ -162,6 +166,7 @@ public class LandingForm : Form, IMessageFilter
 
         host.SizeChanged += (_, _) => ApplyLayout();
         faq.HeightChanged += (_, _) => UpdateScrollSize();
+        routesSection.HeightChanged += (_, _) => UpdateScrollSize();
 
         chkAnyDate.CheckedChanged += (_, _) =>
         {
@@ -255,12 +260,13 @@ public class LandingForm : Form, IMessageFilter
         int rh = FeatureRow.HeightFor(vw);
         foreach (var r in rows) if (r.Height != rh) r.Height = rh;
         faq.UpdateHeight(vw);
+        routesSection.UpdateHeight(vw);
 
         SetGridHeight(gridRows);
         UpdateScrollSize();
 
         // nav links need room: on narrow windows they are hidden (the footer has the same links)
-        bool showLinks = ClientSize.Width >= 1120;
+        bool showLinks = ClientSize.Width >= 1240;
         if (navLinks != null && showLinks != navLinksShown)
         {
             navLinksShown = showLinks;
@@ -287,7 +293,8 @@ public class LandingForm : Form, IMessageFilter
     }
 
     private void GoTrips() => ScrollToY(SectionTop(trips) - 8);
-    private void GoWhy() => ScrollToY(SectionTop(strip));
+    private void GoWhy() => ScrollToY(SectionTop(why));
+    private void GoRoutes() => ScrollToY(SectionTop(routesSection));
     private void GoSteps() => ScrollToY(SectionTop(steps));
     private void GoFaq() => ScrollToY(SectionTop(faq));
 
@@ -443,6 +450,7 @@ public class LandingForm : Form, IMessageFilter
         };
         navLinks.Controls.Add(NavLink("Trips", GoTrips));
         navLinks.Controls.Add(NavLink("Why SeatIn", GoWhy));
+        navLinks.Controls.Add(NavLink("Routes", GoRoutes));
         navLinks.Controls.Add(NavLink("How it works", GoSteps));
         navLinks.Controls.Add(NavLink("FAQ", GoFaq));
 
@@ -684,6 +692,13 @@ public class LandingForm : Form, IMessageFilter
             FillCombo(conn, cboOrigin, "SELECT DISTINCT origin FROM route ORDER BY origin");
             FillCombo(conn, cboDestination, "SELECT DISTINCT destination FROM route ORDER BY destination");
             loadingFilters = false;
+
+            // route cards ("Popular routes" section)
+            var cards = new List<(string Origin, string Dest, decimal Fare)>();
+            using (var cmd = new MySqlCommand("SELECT origin, destination, base_fare FROM route ORDER BY route_id LIMIT 6", conn))
+            using (var rd = cmd.ExecuteReader())
+                while (rd.Read()) cards.Add((rd.GetString(0), rd.GetString(1), rd.GetDecimal(2)));
+            routesSection.SetRoutes(cards);
         }
         catch (Exception)
         {
@@ -794,6 +809,26 @@ public class LandingForm : Form, IMessageFilter
             emptyLabel.Visible = true;
             lblStatus.Text = "Something went wrong while loading trips. Please try again.";
         }
+    }
+
+    /// <summary>Clicking a route card fills From and To, runs the search and scrolls to the results.</summary>
+    private void PickRoute(string origin, string dest)
+    {
+        int i = cboOrigin.Items.IndexOf(origin);
+        if (i < 0) return;
+        loadingFilters = true;
+        cboOrigin.SelectedIndex = i;
+        loadingFilters = false;
+        LoadDestinations();                       // only destinations that have a route from this origin
+        int j = cboDestination.Items.IndexOf(dest);
+        if (j >= 0)
+        {
+            loadingFilters = true;
+            cboDestination.SelectedIndex = j;
+            loadingFilters = false;
+        }
+        SearchTrips();
+        ScrollToY(SectionTop(trips) - 8);
     }
 
     // ------------------------------------------------------------ actions
@@ -1091,7 +1126,7 @@ internal sealed class HeroSection : PaintedSection
         int left = (Width - cw) / 2;
         int textW = Math.Min(640, (int)(cw * 0.56));
         const string eyebrow = "SEATIN   |   TRAVEL EASY";
-        const string headline = "Laging mabilis at madalang biyahe";
+        const string headline = "Laging mabilis at madaling biyahe";
         const string sub = "Reserve your bus seat online, pay securely with GCash or MariBank, and travel with a digital ticket.";
 
         int hH = Fx.Measure(g, headline, Fx.Hero, textW, Fx.Wrap);
@@ -1125,59 +1160,82 @@ internal sealed class HeroSection : PaintedSection
     }
 }
 
-/// <summary>
-/// Slim strip of highlights (icon, title, one line of text). Icon kinds: 0 = live dot, 1 = clock, 2 = percent.
-/// </summary>
-internal sealed class FeatureStrip : Control
+/// <summary>Thin dark bar above the navigation with the key facts about booking.</summary>
+internal sealed class TopBar : Control
 {
-    private const TextFormatFlags TextFlags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
-        TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+    private static readonly Font Plain = new("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point);
+    private static readonly Font Bold = new("Segoe UI", 9f, FontStyle.Bold, GraphicsUnit.Point);
 
-    private readonly (string Title, string Sub, int Kind)[] items;
-    private readonly Font titleFont = Theme.Ui(10.5f, true);
-    private readonly Font subFont = Theme.Ui(9f);
-    private readonly Font percentFont = Theme.Ui(15f, true);
-    private readonly Pen divider = new(Theme.Border);
-
-    public FeatureStrip((string Title, string Sub, int Kind)[] items)
+    public TopBar()
     {
-        this.items = items;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        BackColor = Color.White;
         Dock = DockStyle.Top;
-        Height = 96;
+        Height = 34;
+        BackColor = Fx.FooterBg;
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.Clear(BackColor);
-        int content = Math.Min(Width - 64, 1280);
-        if (content < 300 || items.Length == 0) return;
+        if (Width < 300) return;
+        Fx.Draw(g, "Online seat reservation   |   Secure payment   |   Pay with GCash or MariBank", Plain, Theme.OnDark,
+            new Rectangle(24, 0, Math.Max(100, Width - 48), Height), Fx.Line);
+        if (Width >= 1100)
+            Fx.Draw(g, "Student, Senior and PWD passengers get 20% off", Bold, Theme.Orange,
+                new Rectangle(Width - 24 - 420, 0, 420, Height), Fx.LineRight);
+    }
+}
 
+/// <summary>"Why ride with SeatIn?": three cards with an icon, a title and a line of text.</summary>
+internal sealed class WhySection : PaintedSection
+{
+    private readonly (string Title, string Text, int Kind)[] items;
+    private static readonly Font IconPercent = new("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point);
+
+    public WhySection((string Title, string Text, int Kind)[] items)
+    {
+        this.items = items;
+        Height = 470;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        Hits.Clear();
+        g.Clear(Color.White);
+        if (Width <= 0) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        int left = (Width - content) / 2;
-        int col = content / items.Length;
-        const int icon = 48;
+
+        Fx.Draw(g, "WHY RIDE WITH SEATIN", Fx.Eyebrow, Theme.Orange, new Rectangle(0, 70, Width, 20), Fx.LineCenter);
+        Fx.Draw(g, "Travel easy, from booking to boarding", Fx.H2, Theme.Navy, new Rectangle(0, 96, Width, 44), Fx.LineCenter);
+
+        int cw = ContentWidth(Width);
+        int left = (Width - cw) / 2;
+        int gap = 24;
+        int n = Math.Max(1, items.Length);
+        int cardW = (cw - gap * (n - 1)) / n;
+        const int top = 180, cardH = 210;
 
         for (int i = 0; i < items.Length; i++)
         {
-            int x = left + i * col;
-            if (i > 0) g.DrawLine(divider, x, 24, x, Height - 24);
+            var r = new Rectangle(left + i * (cardW + gap), top, cardW, cardH);
+            using (var b = new SolidBrush(Fx.Soft)) g.FillRectangle(b, r);
+            using (var p = new Pen(Theme.Border)) g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
+            var accent = new Rectangle(r.X, r.Y, r.Width, 4);
+            Color ac = items[i].Kind == 0 ? Theme.SeatFree : items[i].Kind == 1 ? Theme.Navy : Theme.Orange;
+            using (var b = new SolidBrush(ac)) g.FillRectangle(b, accent);
 
-            int ix = x + (i == 0 ? 0 : 28);
-            var circle = new Rectangle(ix, (Height - icon) / 2, icon, icon);
-            DrawIcon(g, circle, items[i].Kind);
-
-            int tx = circle.Right + 16;
-            int tw = Math.Max(40, x + col - tx - 12);
-            TextRenderer.DrawText(g, items[i].Title, titleFont, new Rectangle(tx, Height / 2 - 24, tw, 22), Theme.Navy, TextFlags);
-            TextRenderer.DrawText(g, items[i].Sub, subFont, new Rectangle(tx, Height / 2 - 1, tw, 20), Theme.Muted, TextFlags);
+            DrawIcon(g, new Rectangle(r.X + 28, r.Y + 30, 56, 56), items[i].Kind);
+            Fx.Draw(g, items[i].Title, Fx.H3, Theme.Navy, new Rectangle(r.X + 28, r.Y + 104, r.Width - 56, 28), Fx.Line);
+            int tw = r.Width - 56;
+            int th = Fx.Measure(g, items[i].Text, Fx.Body, tw, Fx.Wrap);
+            Fx.Draw(g, items[i].Text, Fx.Body, Theme.Muted, new Rectangle(r.X + 28, r.Y + 138, tw, th), Fx.Wrap);
         }
     }
 
-    private void DrawIcon(Graphics g, Rectangle r, int kind)
+    private static void DrawIcon(Graphics g, Rectangle r, int kind)
     {
         Color bg, fg;
         switch (kind)
@@ -1187,39 +1245,135 @@ internal sealed class FeatureStrip : Control
             default: bg = Color.FromArgb(254, 239, 222); fg = Theme.Orange; break;
         }
         using (var b = new SolidBrush(bg)) g.FillEllipse(b, r);
-
         float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
         switch (kind)
         {
             case 0:
-                using (var ring = new Pen(Color.FromArgb(110, fg), 2f)) g.DrawEllipse(ring, cx - 11, cy - 11, 22, 22);
-                using (var dot = new SolidBrush(fg)) g.FillEllipse(dot, cx - 5, cy - 5, 10, 10);
+                using (var ring = new Pen(Color.FromArgb(110, fg), 2.4f)) g.DrawEllipse(ring, cx - 13, cy - 13, 26, 26);
+                using (var dot = new SolidBrush(fg)) g.FillEllipse(dot, cx - 6, cy - 6, 12, 12);
                 break;
             case 1:
-                using (var pen = new Pen(fg, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (var pen = new Pen(fg, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 {
-                    g.DrawEllipse(pen, cx - 10, cy - 10, 20, 20);
-                    g.DrawLine(pen, cx, cy, cx, cy - 6);
-                    g.DrawLine(pen, cx, cy, cx + 5, cy + 3);
+                    g.DrawEllipse(pen, cx - 12, cy - 12, 24, 24);
+                    g.DrawLine(pen, cx, cy, cx, cy - 7);
+                    g.DrawLine(pen, cx, cy, cx + 6, cy + 4);
                 }
                 break;
             default:
-                TextRenderer.DrawText(g, "%", percentFont, r, fg,
+                TextRenderer.DrawText(g, "%", IconPercent, r, fg,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 break;
         }
     }
+}
 
-    protected override void Dispose(bool disposing)
+/// <summary>
+/// "Popular routes": one card per route from the database. Clicking a card fills From and To and searches.
+/// </summary>
+internal sealed class RoutesSection : PaintedSection
+{
+    private const int CardH = 190, GapY = 24, HeaderH = 190, BottomH = 80;
+
+    private static readonly (Color A, Color B)[] Palettes =
     {
-        if (disposing)
+        (Color.FromArgb(22, 34, 84),  Color.FromArgb(58, 78, 168)),
+        (Color.FromArgb(160, 26, 34), Color.FromArgb(242, 110, 40)),
+        (Color.FromArgb(14, 110, 88), Color.FromArgb(40, 178, 130)),
+        (Color.FromArgb(120, 52, 90), Color.FromArgb(230, 120, 90)),
+        (Color.FromArgb(30, 64, 120), Color.FromArgb(30, 160, 190)),
+        (Color.FromArgb(180, 90, 14), Color.FromArgb(250, 190, 70))
+    };
+
+    private readonly Action<string, string> onPick;
+    private List<(string Origin, string Dest, decimal Fare)> routes = new();
+
+    public event EventHandler? HeightChanged;
+
+    public RoutesSection(Action<string, string> onPick)
+    {
+        this.onPick = onPick;
+        Height = 0;                      // hidden until the routes are loaded
+    }
+
+    public void SetRoutes(List<(string Origin, string Dest, decimal Fare)> list)
+    {
+        routes = list;
+        UpdateHeight(Width > 0 ? Width : 1280);
+        Invalidate();
+    }
+
+    private static int Cols(int width) => width >= 1100 ? 3 : width >= 760 ? 2 : 1;
+
+    private int ComputeHeight(int width)
+    {
+        if (routes.Count == 0) return 0;
+        int cols = Cols(width);
+        int rowCount = (routes.Count + cols - 1) / cols;
+        return HeaderH + rowCount * CardH + (rowCount - 1) * GapY + BottomH;
+    }
+
+    public void UpdateHeight(int width)
+    {
+        int h = ComputeHeight(width);
+        if (Height != h)
         {
-            titleFont.Dispose();
-            subFont.Dispose();
-            percentFont.Dispose();
-            divider.Dispose();
+            Height = h;
+            HeightChanged?.Invoke(this, EventArgs.Empty);
         }
-        base.Dispose(disposing);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        Hits.Clear();
+        g.Clear(Theme.Surface);
+        if (Width <= 0 || routes.Count == 0) return;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        Fx.Draw(g, "POPULAR ROUTES", Fx.Eyebrow, Theme.Orange, new Rectangle(0, 70, Width, 20), Fx.LineCenter);
+        Fx.Draw(g, "Where do you want to go?", Fx.H2, Theme.Navy, new Rectangle(0, 96, Width, 44), Fx.LineCenter);
+        Fx.Draw(g, "Choose a route to see its trips and seats left.", Fx.Body, Theme.Muted, new Rectangle(0, 140, Width, 26), Fx.LineCenter);
+
+        int cw = ContentWidth(Width);
+        int left = (Width - cw) / 2;
+        int cols = Cols(Width);
+        int gap = 24;
+        int cardW = (cw - gap * (cols - 1)) / cols;
+        var soft = Color.FromArgb(236, 241, 255);
+
+        for (int i = 0; i < routes.Count; i++)
+        {
+            var route = routes[i];
+            int row = i / cols, col = i % cols;
+            var r = new Rectangle(left + col * (cardW + gap), HeaderH + row * (CardH + GapY), cardW, CardH);
+            var pal = Palettes[i % Palettes.Length];
+
+            using (var br = new LinearGradientBrush(r, pal.A, pal.B, LinearGradientMode.ForwardDiagonal))
+                g.FillRectangle(br, r);
+
+            // soft decorative circles, clipped to the card
+            g.SetClip(r);
+            using (var c1 = new SolidBrush(Color.FromArgb(30, 255, 255, 255))) g.FillEllipse(c1, r.Right - 190, r.Y - 70, 280, 280);
+            using (var c2 = new SolidBrush(Color.FromArgb(20, 255, 255, 255))) g.FillEllipse(c2, r.Right - 110, r.Y + 90, 220, 220);
+            g.ResetClip();
+
+            // origin -> destination
+            Fx.Draw(g, "FROM  " + route.Origin.ToUpperInvariant(), Fx.Eyebrow, soft, new Rectangle(r.X + 26, r.Y + 24, r.Width - 52, 20), Fx.Line);
+            using (var pen = new Pen(Color.FromArgb(150, 255, 255, 255), 2f) { DashStyle = DashStyle.Dot })
+                g.DrawLine(pen, r.X + 32, r.Y + 52, r.X + 32, r.Y + 74);
+            Fx.Draw(g, route.Dest, Fx.H2, Color.White, new Rectangle(r.X + 26, r.Y + 74, r.Width - 52, 44), Fx.Line);
+
+            Fx.Draw(g, "from PHP " + route.Fare.ToString("N2"), Fx.Body, soft, new Rectangle(r.X + 26, r.Bottom - 50, r.Width - 190, 28), Fx.Line);
+            Fx.Draw(g, "Find trips  \u2192", Fx.Btn, Color.White, new Rectangle(r.Right - 170, r.Bottom - 50, 144, 28), Fx.LineRight);
+
+            if (IsHot(r))
+                using (var pen = new Pen(Color.FromArgb(230, 255, 255, 255), 3f))
+                    g.DrawRectangle(pen, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
+
+            string o = route.Origin, d = route.Dest;
+            Hits.Add((r, () => onPick(o, d)));
+        }
     }
 }
 
