@@ -1599,7 +1599,7 @@ internal sealed class FooterSection : PaintedSection
             logoBottom = pill.Bottom;
         }
         int bw = brandW - 40;
-        const string blurb = "Reserve your bus seat online, pay securely and travel with a digital ticket. Laging mabilis at madalang biyahe.";
+        const string blurb = "Reserve your bus seat online, pay securely and travel with a digital ticket. Laging mabilis at madaling biyahe.";
         int bh = Fx.Measure(g, blurb, Fx.Body, bw, Fx.Wrap);
         Fx.Draw(g, blurb, Fx.Body, Theme.OnDarkMuted, new Rectangle(left, logoBottom + 18, bw, bh), Fx.Wrap);
 

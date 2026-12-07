@@ -36,7 +36,6 @@ public class GatewayPanel : UserControl, IRefreshable
         bar.Controls.Add(cboProvider);
         bar.Controls.Add(Theme.Lbl("Status"));
         bar.Controls.Add(cboStatus);
-        bar.Controls.Add(Theme.MakeButton("Search", (_, _) => RefreshData(), true, 100, 30));
         bar.Controls.Add(Theme.MakeButton("Reset", (_, _) =>
         {
             txtSearch.Clear();
@@ -45,10 +44,7 @@ public class GatewayPanel : UserControl, IRefreshable
             RefreshData();
         }, false, 90, 30));
         bar.Controls.Add(lblTotals);
-        txtSearch.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter) { RefreshData(); e.SuppressKeyPress = true; }
-        };
+        txtSearch.TextChanged += (_, _) => RefreshData();  // filter live as the user types
         top.Controls.Add(txnGrid);
         top.Controls.Add(bar);
 

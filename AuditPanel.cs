@@ -19,13 +19,9 @@ public class AuditPanel : UserControl, IRefreshable
         var bar = Theme.Bar();
         bar.Controls.Add(Theme.Lbl("Search"));
         bar.Controls.Add(txtSearch);
-        bar.Controls.Add(Theme.MakeButton("Search", (_, _) => RefreshData(), true, 100));
         bar.Controls.Add(Theme.MakeButton("Reset", (_, _) => { txtSearch.Clear(); RefreshData(); }, false, 90));
         bar.Controls.Add(lblCount);
-        txtSearch.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter) { RefreshData(); e.SuppressKeyPress = true; }
-        };
+        txtSearch.TextChanged += (_, _) => RefreshData();  // filter live as the user types
 
         Controls.Add(grid);
         Controls.Add(bar);

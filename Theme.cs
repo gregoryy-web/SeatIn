@@ -204,6 +204,18 @@ public static class Theme
                 c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             }
         }
+
+        // Size every column to fit its header and its longest value so nothing is cut off with "...".
+        // Columns still stretch to fill spare width; if the grid is too narrow a horizontal scrollbar appears.
+        g.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        foreach (DataGridViewColumn c in g.Columns)
+        {
+            if (!c.Visible) continue;
+            int w = c.GetPreferredWidth(DataGridViewAutoSizeColumnMode.AllCells, true) + 8;
+            c.MinimumWidth = Math.Max(w, 40);
+            c.FillWeight = c.MinimumWidth;
+        }
     }
 
     public static int? GridId(DataGridView g, string column)

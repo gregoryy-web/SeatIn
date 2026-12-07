@@ -30,7 +30,6 @@ public class MyBookingsForm : Form
         filters.Controls.Add(txtSearch);
         filters.Controls.Add(Theme.Lbl("Status"));
         filters.Controls.Add(cboStatus);
-        filters.Controls.Add(Theme.MakeButton("Search", (_, _) => LoadData(), true, 100));
         filters.Controls.Add(Theme.MakeButton("Reset", (_, _) =>
         {
             txtSearch.Clear();
@@ -38,10 +37,7 @@ public class MyBookingsForm : Form
             LoadData();
         }, false, 90));
         filters.Controls.Add(lblCount);
-        txtSearch.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter) { LoadData(); e.SuppressKeyPress = true; }
-        };
+        txtSearch.TextChanged += (_, _) => LoadData();  // filter live as the user types
 
         var actions = Theme.Bar();
         actions.Controls.Add(Theme.MakeButton("Pay Now", (_, _) => PayNow()));

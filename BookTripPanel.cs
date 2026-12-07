@@ -54,10 +54,7 @@ public class BookTripPanel : UserControl, IRefreshable
         chkAny.CheckedChanged += (_, _) => dtp.Enabled = !chkAny.Checked;
         cboMethod.SelectedIndexChanged += (_, _) => UpdatePayText();
         UpdatePayText();
-        txtSearch.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter) { LoadTrips(null); e.SuppressKeyPress = true; }
-        };
+        txtSearch.TextChanged += (_, _) => LoadTrips(null);  // filter live as the user types
         UpdateSummary();
     }
 
@@ -70,7 +67,6 @@ public class BookTripPanel : UserControl, IRefreshable
         bar.Controls.Add(txtSearch);
         bar.Controls.Add(chkAny);
         bar.Controls.Add(dtp);
-        bar.Controls.Add(Theme.MakeButton("Search", (_, _) => LoadTrips(null), true, 90, 30));
 
         var title = new Label
         {

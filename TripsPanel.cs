@@ -28,7 +28,6 @@ public class TripsPanel : UserControl, IRefreshable
         filters.Controls.Add(Theme.Lbl("Status"));
         filters.Controls.Add(cboStatus);
         filters.Controls.Add(chkArchived);
-        filters.Controls.Add(Theme.MakeButton("Search", (_, _) => RefreshData(), true, 100));
         filters.Controls.Add(Theme.MakeButton("Reset", (_, _) =>
         {
             txtSearch.Clear();
@@ -37,10 +36,7 @@ public class TripsPanel : UserControl, IRefreshable
             RefreshData();
         }, false, 90));
         filters.Controls.Add(lblCount);
-        txtSearch.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter) { RefreshData(); e.SuppressKeyPress = true; }
-        };
+        txtSearch.TextChanged += (_, _) => RefreshData();  // filter live as the user types
 
         var actions = Theme.Bar();
         actions.Controls.Add(Theme.MakeButton("Add Trip", (_, _) => AddTrip()));
