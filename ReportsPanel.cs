@@ -5,8 +5,8 @@ public class ReportsPanel : UserControl, IRefreshable
 {
     private readonly ComboBox cboReport = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox cboTrip = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly DateTimePicker dtpFrom = new() { Format = DateTimePickerFormat.Short };
-    private readonly DateTimePicker dtpTo = new() { Format = DateTimePickerFormat.Short };
+    private readonly DateTimePicker dtpFrom = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "MMM dd, yyyy" };
+    private readonly DateTimePicker dtpTo = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "MMM dd, yyyy" };
     private readonly Label lblTrip = new() { Text = "Trip", AutoSize = true };
     private readonly Label lblFrom = new() { Text = "From date", AutoSize = true };
     private readonly Label lblTo = new() { Text = "To date", AutoSize = true };

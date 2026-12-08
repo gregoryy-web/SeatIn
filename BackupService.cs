@@ -126,11 +126,18 @@ public static class BackupService
     }
 
     // ------------------------------------------------------------ restore
-    public static void Restore(string path)
+    /// <summary>
+    /// Restores the database from a backup file. Returns true if the signed-in admin was kept logged in
+    /// (the normal case), false if the session could not be re-linked and the caller should sign out.
+    /// </summary>
+    public static bool Restore(string path)
     {
         Session.RequireAdmin();
         string? problem = ValidateFile(path);
         if (problem != null) throw new UserException(problem);
+
+        // Remember who is restoring BEFORE the users table is replaced.
+        AdminSnapshot? admin = CaptureAdmin();
 
         // Safety backup so a failed restore can be undone.
         Directory.CreateDirectory(SafetyFolder);
@@ -148,6 +155,75 @@ public static class BackupService
                 "The restore failed, so your previous data was put back. " +
                 "Make sure the file is a SeatIn backup and try again.");
         }
+
+        // The restore itself succeeded. Re-link the admin session to the restored users table
+        // so the admin does not get logged out.
+        try
+        {
+            if (admin == null) return false;
+            KeepAdminSignedIn(admin);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private sealed record AdminSnapshot(string Username, string PasswordHash);
+
+    private static AdminSnapshot? CaptureAdmin()
+    {
+        try
+        {
+            using var conn = Db.Open();
+            using var cmd = new MySqlCommand(
+                "SELECT username, password_hash FROM users WHERE user_id = @id", conn);
+            cmd.Parameters.AddWithValue("@id", Session.UserId);
+            using var rd = cmd.ExecuteReader();
+            return rd.Read() ? new AdminSnapshot(rd.GetString(0), rd.GetString(1)) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A backup may use different user ids, or may not contain this admin at all. Find the admin in the
+    /// restored data (or add them back), make sure they are still an Admin, and update the session id.
+    /// </summary>
+    private static void KeepAdminSignedIn(AdminSnapshot admin)
+    {
+        using var conn = Db.Open();
+
+        int? userId = null;
+        using (var find = new MySqlCommand("SELECT user_id FROM users WHERE username = @u", conn))
+        {
+            find.Parameters.AddWithValue("@u", admin.Username);
+            object? found = find.ExecuteScalar();
+            if (found != null && found != DBNull.Value) userId = Convert.ToInt32(found);
+        }
+
+        if (userId == null)
+        {
+            using var ins = new MySqlCommand(
+                "INSERT INTO users (username, password_hash, role) VALUES (@u, @h, 'Admin')", conn);
+            ins.Parameters.AddWithValue("@u", admin.Username);
+            ins.Parameters.AddWithValue("@h", admin.PasswordHash);
+            ins.ExecuteNonQuery();
+            userId = (int)ins.LastInsertedId;
+        }
+        else
+        {
+            using var upd = new MySqlCommand(
+                "UPDATE users SET role = 'Admin' WHERE user_id = @id AND role <> 'Admin'", conn);
+            upd.Parameters.AddWithValue("@id", userId.Value);
+            upd.ExecuteNonQuery();
+        }
+
+        Session.UserId = userId.Value;
+        Session.Role = "Admin";
     }
 
     private static void RunScript(string path)

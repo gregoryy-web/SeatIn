@@ -27,7 +27,7 @@ public class BackupPanel : UserControl, IRefreshable
 
         Controls.Add(Box("Restore from a backup",
             "Replaces ALL current data with the contents of a backup file. The file is checked first, " +
-            "a safety copy of today's data is saved automatically, and everything is put back if the restore fails.",
+            "a safety copy of today's data is saved automatically, everything is put back if the restore fails, and you stay signed in.",
             "Restore Backup", (_, _) => DoRestore(), false, 30, 250));
 
         lblStatus.SetBounds(30, 430, 760, 60);
@@ -95,10 +95,22 @@ public class BackupPanel : UserControl, IRefreshable
         if (!Msg.Confirm("This replaces ALL current data with the backup:\n" + Path.GetFileName(dlg.FileName) +
                          "\n\nA safety copy of the current data is saved first. Continue?")) return;
 
-        BackupService.Restore(dlg.FileName);
-        Audit.LogAnonymous("Database restored from " + Path.GetFileName(dlg.FileName) + " by " + Session.Username);
-        Msg.Info("The database was restored successfully.\nFor security you will now be signed out. Please log in again.");
+        bool stayedSignedIn = BackupService.Restore(dlg.FileName);
 
+        if (stayedSignedIn)
+        {
+            // Session.UserId is already re-linked to the restored users table, so this is logged as the admin.
+            Audit.Log("Database restored from " + Path.GetFileName(dlg.FileName));
+            lblStatus.ForeColor = Color.SeaGreen;
+            lblStatus.Text = "Last restore: " + DateTime.Now.ToString("MMM dd, yyyy hh:mm tt") +
+                             "  (" + Path.GetFileName(dlg.FileName) + ")";
+            Msg.Info("The database was restored successfully.\nYou are still signed in.");
+            return;
+        }
+
+        // Fallback only: the admin session could not be re-linked, so sign out safely.
+        Audit.LogAnonymous("Database restored from " + Path.GetFileName(dlg.FileName) + " by " + Session.Username);
+        Msg.Info("The database was restored successfully.\nPlease log in again.");
         Session.Clear();
         FindForm()?.Close();
     }, "The restore could not be completed. Your data was not changed.");
