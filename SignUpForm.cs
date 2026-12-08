@@ -70,7 +70,7 @@ public class SignUpForm : Form
         txtPrefix.SetBounds(32, y + 22, 52, 28);
         Controls.Add(txtPrefix);
 
-        txtContact.MaxLength = 11; // allows up to 10 digits (e.g. 9171234567) or 09171234567 before trimming leading 0
+        txtContact.MaxLength = 10; // allows up to 10 digits (e.g. 9171234567) or 09171234567 before trimming leading 0
         txtContact.SetBounds(32 + 52 + 6, y + 22, 376 - 52 - 6, 28);
         txtContact.KeyPress += (_, e) =>
         {
