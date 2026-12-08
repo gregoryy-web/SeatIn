@@ -56,12 +56,12 @@ public class SignUpForm : Form
 
         y += 60;
 
-        // Mobile number row with +63- prefix box + editable digits box
-        Controls.Add(new Label { Text = "Mobile number (e.g. 9171234567)", AutoSize = true, Location = new Point(32, y) });
+        // Mobile number row with +639 prefix box + editable digits box
+        Controls.Add(new Label { Text = "Mobile number (e.g. 171234567)", AutoSize = true, Location = new Point(32, y) });
 
         var txtPrefix = new TextBox
         {
-            Text = "+63-",
+            Text = "+639",
             ReadOnly = true,
             TabStop = false,
             TextAlign = HorizontalAlignment.Center,
@@ -70,7 +70,7 @@ public class SignUpForm : Form
         txtPrefix.SetBounds(32, y + 22, 52, 28);
         Controls.Add(txtPrefix);
 
-        txtContact.MaxLength = 10; // allows up to 10 digits (e.g. 9171234567) or 09171234567 before trimming leading 0
+        txtContact.MaxLength = 9; // 9 digits after +639 (e.g. 171234567)
         txtContact.SetBounds(32 + 52 + 6, y + 22, 376 - 52 - 6, 28);
         txtContact.KeyPress += (_, e) =>
         {
@@ -133,10 +133,8 @@ public class SignUpForm : Form
         string middleName = txtMiddleName.Text.Trim();
         string lastName = txtLastName.Text.Trim();
         string rawDigits = new string(txtContact.Text.Where(char.IsDigit).ToArray());
-        if (rawDigits.StartsWith("0"))
-            rawDigits = rawDigits[1..];
 
-        string contact = $"+63-{rawDigits}";
+        string contact = $"+639{rawDigits}";
         string user = txtUser.Text.Trim();
         string pass = txtPass.Text;
 
@@ -226,8 +224,8 @@ public class SignUpForm : Form
         if (string.IsNullOrWhiteSpace(digits))
             return "Mobile number is required.";
 
-        if (digits.Length != 10 || !digits.StartsWith("9"))
-            return "Enter a valid 10-digit mobile number starting with 9 (e.g. 9171234567).";
+        if (digits.Length != 9)
+            return "Enter the 9 digits after +639 (e.g. 171234567).";
 
         return null;
     }
