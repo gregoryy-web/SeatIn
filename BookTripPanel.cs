@@ -43,8 +43,8 @@ public class BookTripPanel : UserControl, IRefreshable
         btnHold.Margin = new Padding(0);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
         layout.Controls.Add(BuildLeft(), 0, 0);
         layout.Controls.Add(BuildRight(), 1, 0);
         Controls.Add(layout);
@@ -203,6 +203,10 @@ public class BookTripPanel : UserControl, IRefreshable
             {
                 grid.DataSource = table;
                 Theme.FinishGrid(grid, "trip_id");
+                // Fit the columns to the panel so the trips list never scrolls sideways.
+                grid.ScrollBars = ScrollBars.Vertical;
+                foreach (DataGridViewColumn col in grid.Columns)
+                    if (col.Visible) col.MinimumWidth = 40;
                 if (keepTrip != null)
                 {
                     foreach (DataGridViewRow row in grid.Rows)

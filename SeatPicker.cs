@@ -10,8 +10,13 @@ public class SeatPicker : Panel
     private const int RowH = 50;
     private const int Pad = 26;
     private const int Aisle = 40;
+    private const int MaxFitSeats = 10;   // up to this many seats: fit without scrolling; more: scroll
 
     private readonly Panel body = new() { BackColor = Color.White };
+    private readonly List<Button> seatButtons = new();
+    private Font? seatFont;
+    private bool compact;
+    private int topArea = 64, rowH = RowH, btnH = 40;
     private readonly Dictionary<Button, (int Id, int No, string Status, bool Own)> map = new();
     private Button? selected;
 
@@ -21,17 +26,63 @@ public class SeatPicker : Panel
 
     public SeatPicker()
     {
-        AutoScroll = true;
+        AutoScroll = false;   // turned on only for buses with more than MaxFitSeats seats
         BackColor = Color.White;
         body.Paint += PaintBody;
         Controls.Add(body);
-        Resize += (_, _) => CenterBody();
+        Resize += (_, _) => Relayout();
     }
 
     private void CenterBody()
     {
         body.Top = 8;
         body.Left = Math.Max(8, (ClientSize.Width - body.Width) / 2);
+    }
+
+    /// <summary>
+    /// Buses with up to 10 seats are fitted into the space with no scrollbar (the rows are tightened a little
+    /// if needed). Bigger buses keep full-size seats and the map scrolls instead.
+    /// </summary>
+    private void Relayout()
+    {
+        int count = seatButtons.Count;
+        if (count == 0) return;
+
+        int rows = (count + 3) / 4;
+        bool scrollMode = count > MaxFitSeats;
+        int availH = Math.Max(60, ClientSize.Height - 16);
+        int fullH = 64 + rows * RowH + 16;
+
+        compact = !scrollMode && fullH > availH;
+        if (compact)
+        {
+            topArea = 46;
+            rowH = Math.Clamp((availH - topArea - 12) / rows, 22, RowH);
+            btnH = Math.Clamp(rowH - 6, 16, 40);
+        }
+        else
+        {
+            topArea = 64; rowH = RowH; btnH = 40;
+        }
+
+        float fs = btnH >= 34 ? 9f : btnH >= 26 ? 8f : 7.5f;
+        var newFont = Theme.Ui(fs, true);
+        for (int i = 0; i < count; i++)
+        {
+            int row = i / 4, col = i % 4;
+            var b = seatButtons[i];
+            b.Location = new Point(Pad + col * Pitch + (col >= 2 ? Aisle : 0), topArea + row * rowH);
+            b.Size = new Size(Pitch - 6, btnH);
+            b.Font = newFont;
+        }
+        seatFont?.Dispose();
+        seatFont = newFont;
+
+        body.Size = new Size(Pad * 2 + 4 * Pitch + Aisle - 6, topArea + rows * rowH + (compact ? 12 : 16));
+        AutoScroll = scrollMode;
+        AutoScrollMinSize = scrollMode ? new Size(0, body.Height + 20) : Size.Empty;
+        CenterBody();
+        body.Invalidate();
     }
 
     public static Control Legend(bool showOwn = false)
@@ -74,15 +125,18 @@ public class SeatPicker : Panel
         g.DrawPath(pen, path);
 
         using var chip = new SolidBrush(Color.FromArgb(237, 232, 226));
-        g.FillRectangle(chip, Pad, 16, 84, 30);
-        using var f = Theme.Ui(8.5f, true);
+        var chipRect = compact ? new RectangleF(Pad, 10, 84, 24) : new RectangleF(Pad, 16, 84, 30);
+        g.FillRectangle(chip, chipRect);
+        using var f = Theme.Ui(compact ? 7.5f : 8.5f, true);
         using var tb = new SolidBrush(Theme.Muted);
-        g.DrawString("Driver", f, tb, Pad + 20, 22);
+        using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString("Driver", f, tb, chipRect, sf);
     }
 
     public void Clear()
     {
         body.Controls.Clear();
+        seatButtons.Clear();
         map.Clear();
         selected = null;
         SelectedSeatId = null;
@@ -129,13 +183,11 @@ public class SeatPicker : Panel
             ApplyStyle(b);
             b.Click += (_, _) => Pick(b);
             body.Controls.Add(b);
+            seatButtons.Add(b);
         }
 
-        int rows = (seats.Count + 3) / 4;
-        body.Size = new Size(Pad * 2 + 4 * Pitch + Aisle - 6, 64 + rows * RowH + 16);
         body.ResumeLayout();
-        AutoScrollMinSize = new Size(0, body.Height + 20);
-        CenterBody();
+        Relayout();
     }
 
     private void ApplyStyle(Button b)
