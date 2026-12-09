@@ -87,6 +87,45 @@ public static class Rules
         return null;
     }
 
+    /// <summary>One part of a name (first, middle or last). The middle name is optional.</summary>
+    public static string? NamePart(string value, string label, bool required)
+    {
+        value = value.Trim();
+        if (value.Length == 0) return required ? label + " is required." : null;
+        if (value.Length < 2) return label + " must be at least 2 characters.";
+        if (value.Length > 100) return label + " must be 100 characters or less.";
+        if (!NameRx.IsMatch(value)) return label + " may only contain letters, spaces, periods, apostrophes and hyphens.";
+        return null;
+    }
+
+    /// <summary>
+    /// Turns whatever was typed or pasted into the 9 digits that follow the fixed +639 prefix.
+    /// Accepts 171234567, 9171234567, 09171234567, 639171234567 and +639171234567.
+    /// </summary>
+    public static string NormalizeMobileDigits(string raw)
+    {
+        string d = new string((raw ?? "").Where(char.IsDigit).ToArray());
+        if (d.Length > 9 && d.StartsWith("639")) d = d.Substring(3);
+        else if (d.Length > 9 && d.StartsWith("09")) d = d.Substring(2);
+        else if (d.Length == 10 && d[0] == '9') d = d.Substring(1);
+        return d.Length > 9 ? d.Substring(0, 9) : d;
+    }
+
+    /// <summary>The one stored format for a mobile number: +639 followed by 9 digits (e.g. +639171234567).</summary>
+    public static string NormalizeContact(string? raw)
+    {
+        string digits = NormalizeMobileDigits(raw ?? "");
+        return digits.Length == 9 ? "+639" + digits : (raw ?? "").Trim();
+    }
+
+    /// <summary>The digits typed after the fixed +639 prefix (9 digits, e.g. 171234567).</summary>
+    public static string? MobileDigits(string digits)
+    {
+        if (digits.Length == 0) return "Mobile number is required.";
+        if (digits.Length != 9) return "Enter the 9 digits after +639 (e.g. 171234567).";
+        return null;
+    }
+
     public static string? Username(string s)
     {
         if (!UserRx.IsMatch(s.Trim()))

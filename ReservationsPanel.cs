@@ -202,7 +202,7 @@ public class ReservationsPanel : UserControl, IRefreshable
 
         using var up = Data.Cmd(conn, null,
             "UPDATE passenger SET first_name = @fn, middle_name = NULL, last_name = @ln, contact_no = @c WHERE passenger_id = @p",
-            ("fn", Data.SplitName(v["name"]).First), ("ln", Data.SplitName(v["name"]).Last), ("c", v["contact"]), ("p", passengerId));
+            ("fn", Data.SplitName(v["name"]).First), ("ln", Data.SplitName(v["name"]).Last), ("c", Rules.NormalizeContact(v["contact"])), ("p", passengerId));
         up.ExecuteNonQuery();
         Audit.Log("Updated passenger details on booking " + Theme.GridText(grid, "Reference"));
         RefreshData();

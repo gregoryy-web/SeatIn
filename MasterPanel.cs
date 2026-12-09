@@ -63,11 +63,13 @@ public class MasterPanel : UserControl, IRefreshable
         });
     }
 
+    private const decimal MinBaseFare = 18.00m;
+
     private static string? ValidateRoute(Dictionary<string, string> v)
     {
         if (v["from"].Length == 0 || v["to"].Length == 0) return "Please enter the origin and the destination.";
         if (v["from"].Equals(v["to"], StringComparison.OrdinalIgnoreCase)) return "Origin and destination must be different.";
-        if (decimal.Parse(v["fare"], CultureInfo.InvariantCulture) <= 0) return "The base fare must be more than zero.";
+        if (decimal.Parse(v["fare"], CultureInfo.InvariantCulture) < MinBaseFare) return "The base fare must be at least PHP 18.00.";
         return null;
     }
 
@@ -78,7 +80,7 @@ public class MasterPanel : UserControl, IRefreshable
         {
             new Field("from", "Origin", FieldKind.Text),
             new Field("to", "Destination", FieldKind.Text),
-            new Field("fare", "Base fare (PHP)", FieldKind.Money, "0")
+            new Field("fare", "Base fare (PHP)", FieldKind.Money, "18.00")
         }, ValidateRoute);
         if (v == null) return;
 

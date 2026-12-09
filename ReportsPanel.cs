@@ -81,11 +81,23 @@ public class ReportsPanel : UserControl, IRefreshable
             Session.RequireAdmin();
             using var conn = Db.Open();
             cboTrip.Items.Clear();
+            // List every trip (including departed ones) with how many paid passengers it has,
+            // so you can see which trips will actually produce a manifest.
             cboTrip.Items.AddRange(Data.Options(conn,
-                @"SELECT t.trip_id, CONCAT(r.origin, ' to ', r.destination, '  -  ', DATE_FORMAT(t.departure, '%b %d, %Y %h:%i %p'))
+                @"SELECT t.trip_id,
+                         CONCAT(r.origin, ' to ', r.destination, '  -  ', DATE_FORMAT(t.departure, '%b %d, %Y %h:%i %p'),
+                                '  (', COUNT(DISTINCT tk.ticket_no), ' paid)')
                   FROM trip t JOIN route r ON r.route_id = t.route_id
-                  WHERE t.is_archived = 0 ORDER BY t.departure DESC LIMIT 200"));
-            if (cboTrip.Items.Count > 0) cboTrip.SelectedIndex = 0;
+                  LEFT JOIN reservation rv ON rv.trip_id = t.trip_id AND rv.status = 'Paid'
+                  LEFT JOIN payment py ON py.reservation_id = rv.reservation_id AND py.status = 'Approved'
+                  LEFT JOIN ticket tk ON tk.payment_id = py.payment_id
+                  GROUP BY t.trip_id, r.origin, r.destination, t.departure
+                  ORDER BY t.departure DESC LIMIT 200"));
+            // Start on the newest trip that has passengers.
+            int first = -1;
+            for (int i = 0; i < cboTrip.Items.Count; i++)
+                if (!cboTrip.Items[i]!.ToString()!.EndsWith("(0 paid)")) { first = i; break; }
+            if (cboTrip.Items.Count > 0) cboTrip.SelectedIndex = first >= 0 ? first : 0;
         });
     }
 
@@ -97,6 +109,8 @@ public class ReportsPanel : UserControl, IRefreshable
         if (cboReport.SelectedIndex == 0)
         {
             if (cboTrip.SelectedIndex < 0) throw new UserException("Please select a trip.");
+            if (cboTrip.Text.EndsWith("(0 paid)"))
+                throw new UserException("This trip has no paid passengers yet, so there is nothing to list on the manifest. Choose a trip that shows 1 or more paid.");
             tripId = Data.IdOf(cboTrip.Text);
             kind = "manifest";
         }

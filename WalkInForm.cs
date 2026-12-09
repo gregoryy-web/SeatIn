@@ -10,7 +10,10 @@ public class WalkInForm : Form
     private readonly Label lblSeat = new();
     private readonly Label lblFare = new();
     private readonly Label lblError = new();
-    private readonly TextBox txtName = new();
+    private readonly TextBox txtFirst = new();
+    private readonly TextBox txtMiddle = new();
+    private readonly TextBox txtLast = new();
+    private readonly TextBox txtPrefix = new();
     private readonly TextBox txtContact = new();
     private readonly ComboBox cboType = new();
     private readonly ComboBox cboMethod = new();
@@ -51,13 +54,40 @@ public class WalkInForm : Form
         int x = 490, y = 76;
         Controls.Add(new Label { Text = "Passenger", Font = Theme.Ui(12, true), AutoSize = true, Location = new Point(x, y) });
         y += 38;
-        Controls.Add(new Label { Text = "Full name", AutoSize = true, Location = new Point(x, y) });
-        txtName.SetBounds(x, y + 22, 380, 28);
-        txtName.MaxLength = 100;
+        int gap = 8;
+        int colW = (380 - gap * 2) / 3;
+        int x2 = x + colW + gap;
+        int x3 = x2 + colW + gap;
+        Controls.Add(new Label { Text = "First name", AutoSize = true, Location = new Point(x, y) });
+        Controls.Add(new Label { Text = "Middle name (opt.)", AutoSize = true, Location = new Point(x2, y) });
+        Controls.Add(new Label { Text = "Last name", AutoSize = true, Location = new Point(x3, y) });
+        txtFirst.SetBounds(x, y + 22, colW, 28);
+        txtMiddle.SetBounds(x2, y + 22, colW, 28);
+        txtLast.SetBounds(x3, y + 22, colW, 28);
+        txtFirst.MaxLength = txtMiddle.MaxLength = txtLast.MaxLength = 100;
         y += 60;
-        Controls.Add(new Label { Text = "Mobile number", AutoSize = true, Location = new Point(x, y) });
-        txtContact.SetBounds(x, y + 22, 380, 28);
-        txtContact.MaxLength = 13;
+        Controls.Add(new Label { Text = "Mobile number (e.g. 171234567)", AutoSize = true, Location = new Point(x, y) });
+        txtPrefix.Text = "+639";
+        txtPrefix.ReadOnly = true;
+        txtPrefix.TabStop = false;
+        txtPrefix.TextAlign = HorizontalAlignment.Center;
+        txtPrefix.BackColor = Color.FromArgb(246, 244, 242);
+        txtPrefix.SetBounds(x, y + 22, 52, 28);
+        txtContact.SetBounds(x + 58, y + 22, 380 - 58, 28);
+        txtContact.MaxLength = 13; // room for a pasted 09... / 639... number; it is trimmed to 9 digits below
+        txtContact.KeyPress += (_, e) =>
+        {
+            if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true;
+        };
+        txtContact.TextChanged += (_, _) =>
+        {
+            string clean = Rules.NormalizeMobileDigits(txtContact.Text);
+            if (clean != txtContact.Text)
+            {
+                txtContact.Text = clean;
+                txtContact.SelectionStart = clean.Length;
+            }
+        };
         y += 60;
         Controls.Add(new Label { Text = "Passenger type", AutoSize = true, Location = new Point(x, y) });
         cboType.SetBounds(x, y + 22, 380, 28);
@@ -72,7 +102,7 @@ public class WalkInForm : Form
         cboMethod.Items.AddRange(Data.CounterMethods);
         cboMethod.SelectedIndex = 0;
         y += 66;
-        Controls.AddRange(new Control[] { txtName, txtContact, cboType, cboMethod });
+        Controls.AddRange(new Control[] { txtFirst, txtMiddle, txtLast, txtPrefix, txtContact, cboType, cboMethod });
 
         lblSeat.Font = Theme.Ui(11, true);
         lblSeat.AutoSize = true;
@@ -139,7 +169,14 @@ public class WalkInForm : Form
             lblError.Text = "Please pick an available seat first.";
             return;
         }
-        string? err = Rules.FullName(txtName.Text) ?? Rules.Contact(txtContact.Text);
+        string first = txtFirst.Text.Trim();
+        string middle = txtMiddle.Text.Trim();
+        string last = txtLast.Text.Trim();
+        string digits = Rules.NormalizeMobileDigits(txtContact.Text);
+        string? err = Rules.NamePart(first, "First name", true)
+                      ?? Rules.NamePart(middle, "Middle name", false)
+                      ?? Rules.NamePart(last, "Last name", true)
+                      ?? Rules.MobileDigits(digits);
         if (err != null)
         {
             lblError.Text = err;
@@ -155,7 +192,8 @@ public class WalkInForm : Form
             using (var conn = Db.Open())
             {
                 res = Data.Reserve(conn, tripId, picker.SelectedSeatId.Value, null,
-                    txtName.Text.Trim(), txtContact.Text.Trim(), "Walk-in", cboType.Text);
+                    (first + " " + last).Trim(), "+639" + digits, "Walk-in", cboType.Text,
+                    walkInFirst: first, walkInMiddle: middle.Length == 0 ? null : middle, walkInLast: last);
             }
 
             string? ticketNo;

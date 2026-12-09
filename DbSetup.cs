@@ -160,6 +160,7 @@ public static class DbSetup
             }
 
             MigratePassengerName(conn);
+            MigrateContactNumbers(conn);
             MakePassengerUserNullable(conn);
             MigratePayment(conn);
             SeedAdmin(conn);
@@ -241,6 +242,16 @@ public static class DbSetup
         if (!hasFull)
             Exec(conn, "ALTER TABLE passenger ADD COLUMN full_name VARCHAR(310) " +
                        "AS (TRIM(CONCAT_WS(' ', first_name, middle_name, last_name))) VIRTUAL");
+    }
+
+    /// <summary>
+    /// Makes every saved mobile number use the same format, +639 followed by 9 digits.
+    /// Old rows saved as 09171234567 or 639171234567 are converted (safe to run every start).
+    /// </summary>
+    private static void MigrateContactNumbers(MySqlConnection conn)
+    {
+        Exec(conn, "UPDATE passenger SET contact_no = CONCAT('+63', SUBSTRING(contact_no, 2)) WHERE contact_no REGEXP '^09[0-9]{9}$'");
+        Exec(conn, "UPDATE passenger SET contact_no = CONCAT('+', contact_no) WHERE contact_no REGEXP '^639[0-9]{9}$'");
     }
 
     private static void Exec(MySqlConnection conn, string sql)

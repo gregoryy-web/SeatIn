@@ -127,7 +127,7 @@ public static class Data
     public static (int ReservationId, string Reference, decimal Fare) Reserve(
         MySqlConnection conn, int tripId, int seatId, int? passengerId,
         string? walkInName, string? walkInContact, string bookingType, string passengerType,
-        int holdMinutes = LockMinutes)
+        int holdMinutes = LockMinutes, string? walkInFirst = null, string? walkInMiddle = null, string? walkInLast = null)
     {
         if (holdMinutes < 1 || holdMinutes > 120) holdMinutes = LockMinutes;
         Session.RequireLogin();
@@ -158,8 +158,11 @@ public static class Data
             if (passengerId == null)
             {
                 using var ip = Cmd(conn, tx,
-                    "INSERT INTO passenger (user_id, first_name, last_name, contact_no, discount_type) VALUES (NULL, @fn, @ln, @c, @d)",
-                    ("fn", SplitName(walkInName).First), ("ln", SplitName(walkInName).Last), ("c", walkInContact), ("d", passengerType));
+                    "INSERT INTO passenger (user_id, first_name, middle_name, last_name, contact_no, discount_type) VALUES (NULL, @fn, @mn, @ln, @c, @d)",
+                    ("fn", walkInFirst ?? SplitName(walkInName).First),
+                    ("mn", string.IsNullOrWhiteSpace(walkInMiddle) ? (object)DBNull.Value : walkInMiddle.Trim()),
+                    ("ln", walkInLast ?? SplitName(walkInName).Last),
+                    ("c", Rules.NormalizeContact(walkInContact)), ("d", passengerType));
                 ip.ExecuteNonQuery();
                 passengerId = (int)ip.LastInsertedId;
             }
