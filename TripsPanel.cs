@@ -37,6 +37,9 @@ public class TripsPanel : UserControl, IRefreshable
         }, false, 90));
         filters.Controls.Add(lblCount);
         txtSearch.TextChanged += (_, _) => RefreshData();  // filter live as the user types
+        // Show archived and Status also apply the moment they are changed
+        chkArchived.CheckedChanged += (_, _) => RefreshData();
+        cboStatus.SelectedIndexChanged += (_, _) => RefreshData();
 
         var actions = Theme.Bar();
         actions.Controls.Add(Theme.MakeButton("Add Trip", (_, _) => AddTrip()));

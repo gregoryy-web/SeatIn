@@ -48,6 +48,13 @@ public class ReservationsPanel : UserControl, IRefreshable
         filters.Controls.Add(Theme.MakeButton("Reset", (_, _) => ResetFilters(), false, 90));
         filters.Controls.Add(lblCount);
         txtSearch.TextChanged += (_, _) => RefreshData();  // filter live as the user types
+        // every other filter also applies the moment it is changed (Show archived, type, status, dates)
+        chkArchived.CheckedChanged += (_, _) => RefreshData();
+        cboType.SelectedIndexChanged += (_, _) => RefreshData();
+        cboStatus.SelectedIndexChanged += (_, _) => RefreshData();
+        chkDates.CheckedChanged += (_, _) => RefreshData();
+        dtpFrom.ValueChanged += (_, _) => { if (chkDates.Checked) RefreshData(); };
+        dtpTo.ValueChanged += (_, _) => { if (chkDates.Checked) RefreshData(); };
 
         var actions = Theme.Bar();
         actions.Controls.Add(Theme.MakeButton("Issue Walk-in Ticket", (_, _) => IssueWalkIn(), true, 190));
